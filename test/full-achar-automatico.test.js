@@ -26,6 +26,40 @@ const ok = (c, o) => { if (!c) falhas++; console.log((c ? 'ok  ' : 'FALHA ') + o
     await deps.varrerFullSemNF();
     ok(chamados.length === 0, '  ' + path.basename(arq) + ': quem nao achou espera (nao martela o Bling a cada volta)');
   }
+  // b813 (V-28): o Full da SHOPEE fica fora da varredura. Medido em 27/11 (V-25): a Shopee NAO emite a NF de devolucao
+  // do Full — quem emite e a empresa, pelo Gerar NF do card. Procurar no Bling uma nota que nao existe gastava ate 8 buscas
+  // por card da cota da conta, e ainda tomava as 3 vagas da volta dos cards do ML.
+  {
+    const arq = path.join(__dirname, '..', 'amb-devolucoes', 'lib-AMB', 'rotas-admin-AMB.js');
+    const chave5 = '3526082754845600014755' + '005' + '000000108' + '1' + '12345678' + '9';   // serie 5 na chave (posicoes 23-25)
+    const montar = (cards) => {
+      const chamados = [];
+      const stack = [];
+      const reg = (m) => (p, ...f) => { const route = { path: p, methods: { [m]: true }, stack: f.map((h) => ({ handle: h })) }; stack.push({ route }); };
+      const app = { stack, get: reg('get'), post: reg('post'), put: reg('put'), delete: reg('delete'), patch: reg('patch'), use() {} };
+      const q = { select() { return q; }, is() { return q; }, in() { return q; }, gte() { return q; }, order() { return q; }, limit: async () => ({ data: cards, error: null }), eq() { return q; }, single: async () => ({ data: null }) };
+      const deps = { supabase: { from: () => q, storage: { from: () => ({}) } }, requerAdmin: (a, b, n) => n && n(), adminOk: () => true, sleep: async () => {}, chamarBling: async () => ({ ok: false }), chamarML: async () => ({ ok: false }), buscarNFnoML: async () => null, buscarNFePorId: async () => null, buscarNFBlindada: async () => null, resolverIdNFPorChave: async () => null, mapItensNF: () => [], tabelaDevolucoes: 'devolucoes_amb', listarDepositos: async () => ({ ok: true, depositos: [] }) };
+      delete require.cache[require.resolve(arq)];
+      require(arq)(app, deps);
+      const camada = stack.find((l) => l.route.path === '/api/admin/full-vincular/:id');
+      camada.route.stack[camada.route.stack.length - 1].handle = async (req, res) => { chamados.push(req.params.id); res.status(404).json({ ok: false, erro: 'nao achei' }); };
+      return { deps, chamados };
+    };
+    const cards = [
+      { id: 11, nf_serie: '5', status: 'aprovado', marketplace: 'shopee', order_id: '2608050AAAAAAA' },        // o card do dono (27/11)
+      { id: 12, nf_serie: '5', status: 'aprovado', marketplace: 'mercadolivre', order_id: '2608050BBBBBBB' },  // rotulo antigo, pedido da Shopee
+      { id: 13, nf_chave: chave5, tipo: 'problema', marketplace: 'Shopee' },                                    // serie pela chave, rotulo em maiuscula
+      { id: 14, nf_serie: '2', status: 'aprovado', marketplace: 'ml', order_id: '2000099900000014' },          // Full do ML: a nota e do ML
+      { id: 15, nf_serie: '5', status: 'divergente', marketplace: 'magalu', order_id: '1500000000015' },       // outro canal: nao foi medido, segue
+      { id: 16, nf_serie: '5', status: 'aprovado' },                                                           // sem canal: segue (nao afirma)
+    ];
+    const a = montar(cards);
+    await a.deps.varrerFullSemNF();
+    ok(a.chamados.join() === '14,15,16', '⚠️ V-28 a varredura pula o Full da SHOPEE (pelo campo, pelo pedido com rotulo antigo e pela chave) e procura o resto (' + a.chamados.join() + ')');
+    const b = montar(cards.slice(0, 3));
+    for (let i = 0; i < 3; i++) await b.deps.varrerFullSemNF();
+    ok(b.chamados.length === 0, '⚠️ V-28 so cards do Full da Shopee: nenhuma busca no Bling, em nenhuma volta (' + b.chamados.join() + ')');
+  }
   const fs = require('fs');
   for (const [arq, col] of [['amb-devolucoes/lib-AMB/rotas-admin-AMB.js', 'criado_em']]) {
     const s = fs.readFileSync(path.join(__dirname, '..', arq), 'utf8');

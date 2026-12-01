@@ -17,6 +17,7 @@
 // ============================================================
 
 const drenagem = require('../../lib/drenagem');   // b730 (P2-06): timers do retrofit param no SIGTERM; rodada para entre cards
+const { corrigirMarketplaceExibido } = require('../../lib/marketplace-exibido');   // b813: o canal do card, igual ao do painel
 
 module.exports = function registrarRotasAdminNF(app, deps) {
   const {
@@ -2240,8 +2241,14 @@ app.delete('/api/admin/devolucao/:id', requerAdmin, async (req, res) => {
       const RESULTADOS = ['aprovado', 'problema', 'divergente'];
       const aberto = (d) => !d.concluido_em && String(d.status || '').toLowerCase() !== 'concluido' &&
         (RESULTADOS.indexOf(String(d.tipo || '').toLowerCase()) > -1 || RESULTADOS.indexOf(String(d.status || '').toLowerCase()) > -1);
+      /* b813 (V-28): o Full da SHOPEE fica fora. Medido em 27/11 (sonda dos tipos, V-25): a Shopee NAO emite a NF de
+         devolucao do Full — quem emite e a empresa, pelo Gerar NF do card. Procurar no Bling uma nota que nao existe
+         gastava ate 8 buscas por card (paginas de notas de entrada + ate 15 detalhes cada) da cota da conta, e o card
+         da Shopee ainda tomava uma das 3 vagas da volta de um card do ML. O canal e o mesmo que o painel usa
+         (corrigirMarketplaceExibido): o card que nao mostra o Achar e o card que a varredura pula. */
+      const doFullDaShopee = (d) => String((corrigirMarketplaceExibido(d) || {}).marketplace || '').toLowerCase() === 'shopee';   // igual ao nomeMarketplaceFull do painel
       const agora = Date.now();
-      const fila = data.filter((d) => { const s = serie(d); return s && s !== '1' && aberto(d); })
+      const fila = data.filter((d) => { const s = serie(d); return s && s !== '1' && aberto(d) && !doFullDaShopee(d); })
         .filter((d) => { const t = _fullTentativas.get(String(d.id)); return !t || (!t.desistiu && t.prox <= agora); }).slice(0, 3);
       for (const d of fila) {
         if (drenagem.estaDrenando()) { console.log('[FULL-AUTO] drenando - paro entre pedidos'); break; }   // b730 (P2-06)
