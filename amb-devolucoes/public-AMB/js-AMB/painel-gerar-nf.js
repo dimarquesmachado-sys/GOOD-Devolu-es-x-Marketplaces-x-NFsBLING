@@ -9,6 +9,32 @@
 // `// @painel-modulo js-AMB/painel-gerar-nf.js#gerar-nf` fica no lugar de onde o bloco saiu.
 
 // @secao gerar-nf
+    // b814 (V-29) - dono 01/12 (GOOD): o Bling recusou gerar ('ja possui devolucao'), a busca do app nao ligou a nota e a
+    // janela de erro escondia o porque — 'nem mostra o numero da NF'. A nota existia, PENDENTE no Bling. Aqui: o que a
+    // busca respondeu e as notas DESTA cliente que ela olhou (numero, data, link e por que nao ligou). So informa.
+    function htmlBuscaDoVinculo(dV) {
+      if (!dV) return '';
+      var porQue = {
+        sem_xml_no_bling: 'o Bling ainda não tem o XML dela (nota pendente ou não transmitida?). Se for esta, valide/transmita no Bling e clique em 🧾 Gerar NF de novo — aí o app liga ao card.',
+        xml_nao_cita_esta_venda: 'o XML dela não cita a NF de venda deste card — é de outra venda.',
+        nao_conferida: 'não deu pra ler o XML dela agora — tente de novo daqui a pouco.'
+      };
+      var dataBr = function (iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
+      var h = '<div style="margin-top:10px; padding-top:10px; border-top:1px dashed #90caf9; font-size:13px;">'
+        + '🔎 <b>O que o app procurou:</b> ' + escapeHtml(String(dV.erro || 'sem resposta do servidor'));
+      var lista = Array.isArray(dV.parecidas) ? dV.parecidas : [];
+      for (var i = 0; i < lista.length; i++) {
+        var p = lista[i] || {};
+        h += '<div style="margin-top:6px;">• NF de devolução <b>nº ' + escapeHtml(String(p.numero || '?')) + '</b>'
+          + (p.contato ? ' — ' + escapeHtml(String(p.contato)) : '')
+          + (dataBr(p.data) ? ' (' + dataBr(p.data) + ')' : '')
+          + (p.id ? ' · <a href="https://www.bling.com.br/notas.entrada.php#edit/' + encodeURIComponent(String(p.id)) + '" target="_blank">🔗 abrir no Bling</a>' : '')
+          + (porQue[p.conferencia] ? ': ' + escapeHtml(porQue[p.conferencia]) : '')
+          + '</div>';
+      }
+      return h + '</div>';
+    }
+
     function rotuloEsteira(secao) {
       return secao === 'aprovadas' ? 'btnEsteiraAprovadas' : 'btnEsteiraProblemas';
     }
@@ -618,6 +644,7 @@
 
         // v3.20.1: "ja possui devolucao" = a NF existe no Bling mas o card
         // ficou orfao (ex: timeout em tentativa anterior). Procura e vincula.
+        let buscaDoVinculo = null;   // b814 (V-29): o que a busca respondeu — a janela de erro mostra (antes: escondia)
         if (String(err.message || '').toLowerCase().includes('ja possui devolucao')) {
           conteudo.innerHTML = `
             <h3 style="font-size:18px; margin-bottom:12px;">🔗 Devolução já existe no Bling</h3>
@@ -643,7 +670,8 @@
               toast('Devolução nº ' + (dV.nf_devolucao_numero || '?') + ' vinculada!', 'ok');
               return;
             }
-          } catch (e2) { /* cai no erro generico abaixo */ }
+            buscaDoVinculo = dV;
+          } catch (e2) { buscaDoVinculo = { ok: false, erro: 'não consegui consultar o servidor (' + (e2.message || e2) + ')' }; }
         }
 
         conteudo.innerHTML = `
@@ -655,6 +683,7 @@
               <div style="margin-top:10px;">
                 <button class="btn btn-verde" onclick="marcarFeitaNoBling(${devolucaoId})">✅ Já emiti no Bling — marcar como concluído</button>
               </div>
+              ${htmlBuscaDoVinculo(buscaDoVinculo)}
             </div>` : ''}
           <div style="background:#ffebee; padding:14px; border-radius:8px; margin-bottom:16px; font-size:13px; color:#b71c1c;">
             ${escapeHtml(err.message || String(err))}

@@ -928,14 +928,27 @@ async function acharDevolucaoComProva(reg) {
   // Codex #499: quem ja ficou inconclusiva vai pro fim da fila (sort estavel) — a nova tentativa nao trava na mesma
   candidatos.sort((a, b) => (tent.get(String(a.nf.id)) || 0) - (tent.get(String(b.nf.id)) || 0));
   let naoConferidas = 0; let puladas = 0;
+  // b814 (V-29) - as notas DESTA cliente (o nome bate: pista >= 2) que foram olhadas e nao deram prova, com o numero e o
+  // porque. Dono 01/12 (GOOD): o Bling disse 'ja possui devolucao', a busca nao ligou e a janela de erro 'nem mostra o
+  // numero da NF' — a nota (082625) existia, PENDENTE no Bling. So informa: quem liga continua sendo a prova do XML.
+  const parecidas = [];
+  const anotar = (c, conferencia) => {
+    if (c.pista < 2 || parecidas.length >= 3) return;
+    parecidas.push({ numero: String(c.nf.numero || ''), id: String(c.nf.id), contato: (c.nf.contato && c.nf.contato.nome) || null,
+      data: String(c.nf.dataEmissao || '').slice(0, 10), conferencia });
+  };
   for (const c of candidatos) {
-    if (jaNaoSao.has(String(c.nf.id))) { puladas++; continue; }
-    if (Date.now() > limite - 500) { naoConferidas++; continue; }
+    if (jaNaoSao.has(String(c.nf.id))) { puladas++; anotar(c, 'xml_nao_cita_esta_venda'); continue; }
+    if (Date.now() > limite - 500) { naoConferidas++; anotar(c, 'nao_conferida'); continue; }
     await sleep(400);
     const p = await provarDevolucaoDaVenda(c.nf.id, chaveVenda, limite);
     if (p.prova === true) { _vincConferidas.delete(chaveCard); return { ok: true, nf: c.nf, candidatas: candidatos.length }; }
-    if (p.prova === false) jaNaoSao.add(String(c.nf.id));
-    else { naoConferidas++; tent.set(String(c.nf.id), (tent.get(String(c.nf.id)) || 0) + 1); }
+    if (p.prova === false) { jaNaoSao.add(String(c.nf.id)); anotar(c, 'xml_nao_cita_esta_venda'); }
+    else {
+      naoConferidas++; tent.set(String(c.nf.id), (tent.get(String(c.nf.id)) || 0) + 1);
+      // o detalhe veio e NAO tem o link do XML: o Bling nao tem o XML dela (nota pendente/nao transmitida, por exemplo)
+      anotar(c, (p.nf && !p.nf.xml) ? 'sem_xml_no_bling' : 'nao_conferida');
+    }
   }
   if (_vincConferidas.size >= 500) _vincConferidas.delete(_vincConferidas.keys().next().value);
   _vincConferidas.set(chaveCard, { chave: chaveVenda, ids: jaNaoSao, tent, em: Date.now() });
@@ -943,10 +956,10 @@ async function acharDevolucaoComProva(reg) {
     return { ok: false, status: 503, erro: 'busca INCOMPLETA — '
       + (paginaFalhou ? 'a lista de notas do Bling falhou na pagina ' + paginaFalhou.pagina + ' (HTTP ' + (paginaFalhou.status || '?') + '); ' : '')
       + (naoConferidas ? naoConferidas + ' de ' + candidatos.length + ' candidata(s) nao deu pra conferir; ' : '')
-      + 'nada vinculado — tente de novo (continua de onde parou)', candidatas: candidatos.length };
+      + 'nada vinculado — tente de novo (continua de onde parou)', candidatas: candidatos.length, parecidas };
   }
   return { ok: false, status: 404, erro: 'nenhuma NF de devolucao emitida desde ' + ini + ' referencia a NF de venda deste card'
-    + ' (' + candidatos.length + ' conferida(s)) — nada vinculado', candidatas: candidatos.length };
+    + ' (' + candidatos.length + ' conferida(s)) — nada vinculado', candidatas: candidatos.length, parecidas };
 }
 
 app.post('/api/admin/vincular-devolucao-existente/:id', requerAdmin, async (req, res) => {
@@ -964,7 +977,7 @@ app.post('/api/admin/vincular-devolucao-existente/:id', requerAdmin, async (req,
     const achou = await acharDevolucaoComProva(reg);
     if (!achou.ok) {
       console.log(`[VINCULAR-DEV] ${req.params.id}: NADA vinculado — ${achou.erro}`);
-      return res.status(achou.status || 404).json({ ok: false, erro: achou.erro, candidatas: achou.candidatas || 0 });
+      return res.status(achou.status || 404).json({ ok: false, erro: achou.erro, candidatas: achou.candidatas || 0, parecidas: achou.parecidas || [] });
     }
     const nf = achou.nf;
     const { error: errUpd } = await supabase
