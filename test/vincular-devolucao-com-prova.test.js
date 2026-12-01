@@ -163,6 +163,41 @@ const reg = { id: 132, nf_chave: CH_VENDA, nf_numero: '127406', buyer_nome: 'Jon
     const r2 = await m.chamar('POST /api/admin/vincular-devolucao-existente/:id', { params: { id: '503' }, body: {} });
     m.restaurar();
     ok(r1.status === 503 && r2.status === 503 && ordem[0] === 'x://W' && ordem[1] === 'x://X', '⚠️ candidata inconclusiva vai pro fim da fila na nova tentativa (Codex #499 3a)'); }
+  // b814 (V-29) — dono 01/12 (GOOD): o Bling disse 'ja possui devolucao', a busca nao ligou e a janela de erro 'nem mostra o
+  // numero da NF'. A nota existia, PENDENTE no Bling (sem XML). A resposta passa a trazer as notas DESTA cliente que a busca
+  // olhou (numero, data, link) e por que cada uma nao ligou. So informa: nada e ligado sem a prova do XML.
+  { const pend = nfDev('P1', '099001', 'Jonatas Ramos De Souza', 29.9, '30');            // a da cliente, sem XML no Bling
+    const outro = nfDev('Q1', '099777', 'Maria Clara Pinto', 99, '31');                 // de outro cliente: nao aparece
+    const m = montar({ reg: Object.assign({}, reg, { id: 601 }), paginas: [[pend, outro]], detalhes: { P1: Object.assign({}, pend), Q1: Object.assign({}, outro, { xml: 'x://Q1' }) }, xmls: { 'x://Q1': XML(CH_OUTRA) } });
+    const r = await m.chamar('POST /api/admin/vincular-devolucao-existente/:id', { params: { id: '601' }, body: {} });
+    m.restaurar();
+    const par = r.corpo.parecidas || [];
+    ok(!r.corpo.ok && r.status === 503 && !('nf_devolucao_numero' in r.gravado), '  nota da cliente sem XML: nada vinculado (sem prova nao liga), busca incompleta como antes');
+    ok(par.length === 1 && par[0].numero === '099001' && par[0].id === 'P1' && par[0].conferencia === 'sem_xml_no_bling' && par[0].data === '2026-10-15'
+       && par[0].contato === 'Jonatas Ramos De Souza', '⚠️ V-29 a resposta traz a nota DA CLIENTE (numero, id, data, nome) e o porque: sem XML no Bling (' + JSON.stringify(par) + ')'); }
+  { const outras = [1, 2].map((i) => nfDev('O' + i, '1295' + i, 'Jonatas Outro', 29.9, '2' + i));
+    const detalhes = {}; const xmls = {};
+    for (const n of outras) { detalhes[n.id] = Object.assign({}, n, { xml: 'x://' + n.id }); xmls['x://' + n.id] = XML(CH_OUTRA); }
+    const m = montar({ reg: Object.assign({}, reg, { id: 602 }), paginas: [outras], detalhes, xmls });
+    let r = await m.chamar('POST /api/admin/vincular-devolucao-existente/:id', { params: { id: '602' }, body: {} });
+    const par = r.corpo.parecidas || [];
+    ok(r.status === 404 && par.length === 2 && par.every((p) => p.conferencia === 'xml_nao_cita_esta_venda'), '⚠️ V-29 notas da cliente de OUTRA venda: vem cada uma com o porque (o XML nao cita esta venda)');
+    r = await m.chamar('POST /api/admin/vincular-devolucao-existente/:id', { params: { id: '602' }, body: {} });   // 2a tentativa: memoria
+    m.restaurar();
+    ok(r.status === 404 && (r.corpo.parecidas || []).length === 2 && r.corpo.parecidas.every((p) => p.conferencia === 'xml_nao_cita_esta_venda'),
+      '  na 2a tentativa (as ja descartadas sao puladas) elas continuam aparecendo com o porque'); }
+  { const n = nfDev('O1', '12951', 'Jonatas Ramos De Souza', 29.9, '31');
+    const m = montar({ reg: Object.assign({}, reg, { id: 603 }), paginas: [[n]], detalhes: { O1: Object.assign({}, n, { xml: 'x://O1' }) }, xmls: {}, falharXml: true });
+    const r = await m.chamar('POST /api/admin/vincular-devolucao-existente/:id', { params: { id: '603' }, body: {} });
+    m.restaurar();
+    ok(r.status === 503 && (r.corpo.parecidas || [])[0] && r.corpo.parecidas[0].conferencia === 'nao_conferida', '  XML fora do ar: a nota da cliente vem como "nao deu pra conferir" (nao como "sem XML")'); }
+  { const muitas = [1, 2, 3, 4, 5].map((i) => nfDev('M' + i, '1296' + i, 'Jonatas Ramos', 29.9, '4' + i));
+    const detalhes = {}; const xmls = {};
+    for (const n of muitas) { detalhes[n.id] = Object.assign({}, n, { xml: 'x://' + n.id }); xmls['x://' + n.id] = XML(CH_OUTRA); }
+    const m = montar({ reg: Object.assign({}, reg, { id: 604 }), paginas: [muitas], detalhes, xmls });
+    const r = await m.chamar('POST /api/admin/vincular-devolucao-existente/:id', { params: { id: '604' }, body: {} });
+    m.restaurar();
+    ok((r.corpo.parecidas || []).length === 3, '  no maximo 3 notas na resposta (' + (r.corpo.parecidas || []).length + ')'); }
   const src = require('fs').readFileSync(path.join(__dirname, '..', 'amb-devolucoes', 'lib-AMB', 'rotas-admin-AMB.js'), 'utf8');
   ok(/const PRAZO_VINCULAR_MS = 25000;/.test(src) && /AbortSignal\.timeout\(Math\.min\(8000, restante\(\)\)\)/.test(src), '  a busca inteira tem prazo (25 s) e cada XML respeita o que sobra (Codex #499)');
   ok(/VINC_MEMO_TTL\) _vincConferidas\.delete/.test(src) && /_vincConferidas\.size >= 500/.test(src), '  memoria das conferidas expira e tem teto (Codex #499 3a)');
