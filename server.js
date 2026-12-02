@@ -627,7 +627,7 @@ app.get('/health', (req, res) => {
       // era checado ANTES de entrar na fila da empresa, nao antes de sair —
       // um candidato "desistido" ainda batia no Bling depois de esperar
       // numa pausa de 429. Este arquivo so acompanha o numero do build.
-      version: '9.126.329 (b815: CPF de exemplo no comentario do nf-pessoa vira ficticio; teste barra CPF valido no codigo)',   // b744: SEM encadear os builds anteriores — a historia e do git, nao desta linha
+      version: '9.126.330 (b816: V-31 espreita remonta a cada 15 min, nao 3 - 98% do log do Supabase era ela)',   // b744: SEM encadear os builds anteriores — a historia e do git, nao desta linha
     server_js_sha1: HASH_SERVER,
     boot_em: BOOT_EM,
     uptime_min: Math.round(process.uptime() / 60),
@@ -5822,7 +5822,13 @@ function guardarCacheEspreita(r) {
   ESP_CACHE = r; ESP_CACHE_TS = Date.now();
   return true;
 }
-const ESP_CACHE_TTL = 3 * 60 * 1000;   // 3 min: abaixo disso, serve o cache na hora
+// b816 (V-31, 02/12): 3 -> 15 min, junto com o relogio do preAquecerEspreita (la embaixo). Medido no Supabase (log
+// de 24 h, dado do dono): 98% do LOG do projeto do Devolucoes eram as consultas da espreita — ~11.700/dia, cada uma
+// com a lista inteira de pedidos na URL —, remontada a cada 3 min nas 3 empresas, de madrugada inclusive. O log
+// estava em ~2 GB/mes contra 1 GB do plano gratis (a cota de log passa a valer no comeco de 2027). As fontes (ML,
+// Shopee, Magalu) so se atualizam a cada 25-30 min, entao remontar mais vezes que isso nao traz nada novo. O painel
+// continua abrindo na hora (serve o cache) e cada abertura dispara a remontagem por tras, como antes.
+const ESP_CACHE_TTL = 15 * 60 * 1000;   // 15 min: abaixo disso, serve o cache na hora (mesmo relogio do pre-aquecimento)
 let NF_DEV_INDICE_TS = 0;
 let NF_DEV_CARREGANDO = null;
 const NF_DEV_TTL = 15 * 60 * 1000;
@@ -9260,7 +9266,7 @@ function preAquecerEspreita() {
     .finally(() => { ESP_MONTANDO = null; });
 }
 agendaGood.daquiA(preAquecerEspreita, 90 * 1000);
-agendaGood.intervalo(preAquecerEspreita, 3 * 60 * 1000);
+agendaGood.intervalo(preAquecerEspreita, ESP_CACHE_TTL);   // b816 (V-31): era 3 min — o log do Supabase (ver ESP_CACHE_TTL)
 
 // ============================================================
 // v4.63 - CAPTURA DAS DEVOLUCOES  (ideia do dono, 29/08)

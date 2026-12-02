@@ -667,7 +667,7 @@ const registrarCicloDefeitos = require('../lib/defeitos-ciclo');
 // candidato ja desistido ainda batia no Bling depois de esperar numa pausa
 // de 429. Ver bling-AMB.js, nf-nomes-AMB.js e identificar-AMB.js.
 // 29/10: sem o 'AMB' na frente — a mesma peca serve Girassol, AMB e as proximas; a empresa vai no campo `empresa`
-const VERSAO = 'Devolucoes b815';
+const VERSAO = 'Devolucoes b816';
 const SUBIU_EM = new Date().toISOString();
 
 const router = express.Router();
@@ -1782,7 +1782,10 @@ function preAquecerEspreitaAMB(motivo) {
 }
 // b477 (Codex, P2): timers da drenagem — o processo velho do deploy para de trabalhar
 drenagem.daquiA(() => preAquecerEspreitaAMB('boot'), 90 * 1000);
-drenagem.intervalo(() => preAquecerEspreitaAMB('relogio'), 3 * 60 * 1000);
+// b816 (V-31, 02/12): 3 -> 15 min, como a GOOD (server.js, ESP_CACHE_TTL): 98% do log do Supabase era esta remontagem
+// (devolucoes_girassol/_amb + espreita_notas_*), com a lista de pedidos na URL. A rota /api/espreita continua montando
+// na hora a cada abertura do painel; o indice do ML (ml-returns-AMB, remonta com mais de 30 min) segue no mesmo relogio.
+drenagem.intervalo(() => preAquecerEspreitaAMB('relogio'), 15 * 60 * 1000);
 
 router.post('/api/espreita/nota', auth.requerLogin, async (req, res) => {
   const { chave, marketplace, comentario, ticket, baixado } = req.body || {};
