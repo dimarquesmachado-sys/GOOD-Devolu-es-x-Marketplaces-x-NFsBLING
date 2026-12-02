@@ -29,7 +29,8 @@ ok(/const fonteFria = fundo && /.test(funcao) && /if \(!fonteFria\) capturarDevo
 ok(/CACHES\.espreita = \{/.test(funcao), '  grava CACHES.espreita (o que /api/admin/orfaos le via espreitaMontada)');
 // o relogio
 ok(/drenagem\.daquiA\(\(\) => preAquecerEspreitaAMB\('boot'\), 90 \* 1000\);/.test(sem), '⚠️ b477: relogio na drenagem — 90s apos o boot');
-ok(/drenagem\.intervalo\(\(\) => preAquecerEspreitaAMB\('relogio'\), 3 \* 60 \* 1000\);/.test(sem), '  e a cada 3 min (como a GOOD), tambem na drenagem');
+// b816 (V-31): o relogio era de 3 min; passou a 15 (98% do log do Supabase era esta remontagem — test/espreita-relogio-15min)
+ok(/drenagem\.intervalo\(\(\) => preAquecerEspreitaAMB\('relogio'\), 15 \* 60 \* 1000\);/.test(sem), '  e a cada 15 min (como a GOOD), tambem na drenagem');
 ok(/^const drenagem = require\('\.\.\/lib\/drenagem'\);/m.test(sem), '  drenagem importada');
 ok(/if \(ESP_AMB_MONTANDO\) return ESP_AMB_MONTANDO;/.test(sem), '  guarda global: rota e relogio dividem a mesma promise (b477)');
 ok(/\.finally\(\(\) => \{ ESP_AMB_MONTANDO = null; \}\)/.test(sem), '  e solta a guarda mesmo quando falha');
