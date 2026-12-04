@@ -667,7 +667,7 @@ const registrarCicloDefeitos = require('../lib/defeitos-ciclo');
 // candidato ja desistido ainda batia no Bling depois de esperar numa pausa
 // de 429. Ver bling-AMB.js, nf-nomes-AMB.js e identificar-AMB.js.
 // 29/10: sem o 'AMB' na frente — a mesma peca serve Girassol, AMB e as proximas; a empresa vai no campo `empresa`
-const VERSAO = 'Devolucoes b816';
+const VERSAO = 'Devolucoes b817';
 const SUBIU_EM = new Date().toISOString();
 
 const router = express.Router();
@@ -910,6 +910,7 @@ const JS_COMPARTILHADOS = [
   'app.js', 'bipagem.js', 'camera.js', 'colar-imagem.js',
   'etiqueta.js', 'helpers.js', 'ocr.js', 'scanner.js', 'triagem.js',
   'busca.js',   // b516: tela de bipe UNICA (era copia por empresa)
+  'senha-olho.js',   // b817: o olho da senha no login (nasceu unico — public/js/senha-olho.js)
 ];
 
 router.use('/js-AMB', (req, res, next) => {
