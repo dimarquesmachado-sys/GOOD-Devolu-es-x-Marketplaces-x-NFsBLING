@@ -26,7 +26,7 @@ const APP_AMB = fs.readFileSync(path.join(RAIZ, 'amb-devolucoes', 'app-AMB.js'),
 const mLista = APP_AMB.match(/const JS_COMPARTILHADOS = \[([\s\S]*?)\];/);
 ok(!!mLista, 'app-AMB.js declara a lista de modulos compartilhados');
 const COMPARTILHADOS = (mLista ? mLista[1] : '').match(/'([^']+)'/g).map((x) => x.replace(/'/g, ''));
-ok(COMPARTILHADOS.length === 10, '  com os 10 arquivos compartilhados (b516: busca.js unificado entrou)');
+ok(COMPARTILHADOS.length === 11, '  com os 11 arquivos compartilhados (b516: busca.js unificado entrou; b817: senha-olho.js, o olho do login, ja nasceu unico)');
 
 // ── as copias sumiram de verdade ────────────────────────────────────
 COMPARTILHADOS.forEach((f) => {
