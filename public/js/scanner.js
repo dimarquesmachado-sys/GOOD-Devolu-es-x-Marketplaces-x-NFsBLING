@@ -330,7 +330,7 @@ function processarBipagemEtiqueta(codigo) {
 
 // MODO BIPAGEM: bipou EAN -> chama processarBipagem() do bipagem.js
 // v3.14.9: scanner fica ABERTO entre leituras (pra bipar varias unidades em sequencia)
-function processarLeituraBipagem(codigo) {
+async function processarLeituraBipagem(codigo) {
   const status = document.getElementById('scannerStatus');
 
   // EAN-13 ou EAN-8 - aceita qualquer string de digitos
@@ -353,7 +353,7 @@ function processarLeituraBipagem(codigo) {
 
   // Chama o processador de bipagem (que valida o EAN, atualiza contadores, etc)
   if (typeof processarBipagem === 'function') {
-    processarBipagem(codigoLimpo);
+    await processarBipagem(codigoLimpo);   // b818: se perguntou o EAN de agora ao Bling, espera a resposta antes de julgar
   }
 
   // Verifica resultado

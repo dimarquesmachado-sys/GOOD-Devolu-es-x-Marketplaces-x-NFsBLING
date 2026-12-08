@@ -124,6 +124,7 @@ function atualizarBotaoParcial() {
 
 function processarBipagem(codigo, jaNoBling) {
   if (!codigo) return;
+  let pendente = null;
 
   // v3.19.1 - matching tolerante: EAN comparado DIGITO a DIGITO (imune a
   // sujeira invisivel de leitor) OU SKU exato (cobre etiqueta de produto
@@ -172,8 +173,9 @@ function processarBipagem(codigo, jaNoBling) {
 
     // v3.17.0: atualiza botao parcial (aparece se 1 <= bipado < total)
     atualizarBotaoParcial();
-  } else if (!jaNoBling && eanTalvezTrocadoNaBipagem(codigo, codDigitos)) {
+  } else if (!jaNoBling && (pendente = eanTalvezTrocadoNaBipagem(codigo, codDigitos))) {
     // b818 (V-32): o EAN pode ter sido trocado no Bling depois da venda — pergunta o de agora; o erro (e a conta dele) só depois
+    return pendente;   // a Promise: quem precisa do resultado final (a câmera) espera por ela
   } else {
     // ❌ BIPAGEM ERRADA
     bipagemEstado.tentativasErro++;
@@ -210,15 +212,15 @@ function processarBipagem(codigo, jaNoBling) {
 // AGORA de cada item que falta (pelo SKU — /api/produto/ean-por-sku no modo SKU: SKU é SKU), uma vez por item nesta bipagem; o
 // de agora passa a valer JUNTO com o da NF (a caixa antiga, com o código de antes, continua valendo). Sem resposta do Bling,
 // nada muda (o próximo código pergunta de novo). → true: a pergunta começou (ou já está em andamento) — sem o erro agora
-let conferindoEanBipagem = false;
+// → a Promise da pergunta (resolve depois de reprocessar o código), ou false se não há o que perguntar. O "já perguntando" fica
+// NO ESTADO da triagem (não global): fechar o modal no meio e abrir outra aprovação não trava as leituras da nova.
 function eanTalvezTrocadoNaBipagem(codigo, codDigitos) {
   if (codDigitos.length < 8 || codDigitos.length > 14) return false;
   const estado = bipagemEstado;
   const falta = estado.itensEsperados.filter(it => it.bipados < it.quantidade && it.sku && it.sku !== '-' && !it.eanConferido);
   if (!falta.length) return false;
-  if (conferindoEanBipagem) { beepErro(); return true; }
-  conferindoEanBipagem = true;
-  (async () => {
+  if (estado.conferindoEan) { beepErro(); return estado.conferindoEan; }
+  const pergunta = (async () => {
     try {
       const skus = new Map();   // um por SKU (sem diferença de caixa), perguntado com a grafia da NF
       for (const it of falta) { const s = String(it.sku).trim().toUpperCase(); if (!skus.has(s)) skus.set(s, String(it.sku).trim()); }
@@ -228,13 +230,16 @@ function eanTalvezTrocadoNaBipagem(codigo, codDigitos) {
         if (bipagemEstado !== estado) return;   // outra triagem começou: a resposta não é desta
         if (!d || d.ok !== true || typeof d.encontrado !== 'boolean') continue;   // não deu pra saber deste: pergunta de novo no próximo
         const agora = d.encontrado && d.produto ? String(d.produto.gtin || '').replace(/\D/g, '') : '';
+        // sem EAN na resposta pode ser o detalhe do produto que falhou (a rota devolve ok mesmo assim): não marca, pergunta de novo
+        if (d.encontrado && !agora) continue;
         for (const it of estado.itensEsperados) if (String(it.sku || '').trim().toUpperCase() === s) { it.eanConferido = true; it.eanAgora = agora || null; }
         if (agora && agora === codDigitos) break;
       }
-    } finally { conferindoEanBipagem = false; }
-    processarBipagem(codigo, true);
+    } finally { estado.conferindoEan = null; }
+    if (bipagemEstado === estado) processarBipagem(codigo, true);
   })();
-  return true;
+  estado.conferindoEan = pergunta;
+  return pergunta;
 }
 
 function atualizarBotaoForcar() {

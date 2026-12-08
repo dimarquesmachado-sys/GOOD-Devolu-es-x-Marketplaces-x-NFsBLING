@@ -137,9 +137,36 @@ const achou = (sku, gtin) => ({ ok: true, encontrado: true, sku, produto: { id: 
   cx.processarBipagem(NOVO); await folga();
   ok(pedidos.length === 1, '  e a nova pergunta (a de antes nao travou)');
 
+  // b819 (Codex #663): a Promise de processarBipagem so resolve depois da resposta do Bling (a camera espera por ela)
+  est = triagem({ sku: 'KJDD-E-076-GOLD', ean: VELHO });
+  responde = () => achou('KJDD-E-076-GOLD', NOVO);
+  const prom = cx.processarBipagem(NOVO);
+  ok(prom && typeof prom.then === 'function' && est().totalBipado === 0, '  b819: perguntando ao Bling, processarBipagem devolve a Promise (ainda sem a peca)');
+  await prom;
+  ok(est().totalBipado === 1, '  b819: ao resolver a Promise, a peca ja esta contada (a camera julga depois)');
+  ok(cx.processarBipagem(VELHO) === undefined, '  b819: o que confere na hora nao devolve Promise');
+  // b819: a resposta sem EAN (o detalhe do produto pode ter falhado) nao e conclusiva: pergunta de novo
+  est = triagem({ sku: 'KJDD-E-076-GOLD', ean: VELHO });
+  responde = () => achou('KJDD-E-076-GOLD', null);
+  await bipa(NOVO);
+  ok(est().tentativasErro === 1 && !est().itensEsperados[0].eanConferido, '  b819: achou sem gtin: o erro, mas nao marca como conferido');
+  responde = () => achou('KJDD-E-076-GOLD', NOVO);
+  await bipa(NOVO);
+  ok(pedidos.length === 2 && est().itensEsperados[0].bipados === 1, '  b819: achou sem gtin: o proximo bipe pergunta de novo e o Bling recuperado vale');
+  // b819: pergunta pendente de uma triagem abandonada nao trava a leitura da nova
+  triagem({ sku: 'OLD-1', ean: VELHO });
+  let soltaVelha; responde = () => new Promise((r) => { soltaVelha = () => r(achou('OLD-1', NOVO)); });
+  cx.processarBipagem(NOVO); await folga();
+  est = triagem({ sku: 'NEW-1', ean: VELHO });
+  responde = () => achou('NEW-1', NOVO);
+  await bipa(NOVO);
+  ok(pedidos.length === 1 && /NEW-1/.test(pedidos[0]) && est().itensEsperados[0].bipados === 1, '  b819: a triagem nova pergunta e conta mesmo com a pergunta da antiga pendente');
+  soltaVelha(); await folga();
+  ok(est().totalBipado === 1, '  b819: a resposta da antiga depois nao mexe na nova');
+
   // as 3 empresas usam este arquivo, com o ?v= novo
   const goodHtml = fs.readFileSync(path.join(RAIZ, 'public', 'index.html'), 'utf8'), ambHtml = fs.readFileSync(path.join(RAIZ, 'amb-devolucoes', 'public-AMB', 'index-AMB.html'), 'utf8');
-  ok(goodHtml.includes('<script src="js/bipagem.js?v=b818"></script>') && ambHtml.includes('<script src="js-AMB/bipagem.js?v=b818"></script>'), '  o ?v= da bipagem na GOOD e na fabrica (AMB e Girassol)');
+  ok(goodHtml.includes('<script src="js/bipagem.js?v=b819"></script>') && ambHtml.includes('<script src="js-AMB/bipagem.js?v=b819"></script>'), '  o ?v= da bipagem na GOOD e na fabrica (AMB e Girassol)');
   ok(/'bipagem\.js'/.test(fs.readFileSync(path.join(RAIZ, 'amb-devolucoes', 'app-AMB.js'), 'utf8')), '  a fabrica entrega a bipagem da GOOD (JS_COMPARTILHADOS)');
 
   console.log('');
