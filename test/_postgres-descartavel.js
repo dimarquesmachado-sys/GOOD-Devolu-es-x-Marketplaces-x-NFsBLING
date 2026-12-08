@@ -21,6 +21,20 @@ const { execFileSync, spawnSync } = require('child_process');
 
 const SCHEMA = path.join(__dirname, '..', 'sql', 'schema-producao-2026-11-20.json');
 
+/* b822 (V-34): o SQL que o dono roda DEPOIS do export (sql/AAAA-MM-DD-*.sql com data posterior a do export) entra por
+   cima dele, na ordem do nome — o banco de teste fica igual ao de producao depois da migracao. Os de antes do export ja
+   estao dentro dele (e nao sao reaplicados). Quando exportar o schema de novo, o arquivo novo leva a data nova e os
+   SQL ja embutidos param de ser aplicados sozinhos. */
+function migracoesDepoisDoExport() {
+  const dataExport = (/(\d{4}-\d{2}-\d{2})/.exec(path.basename(SCHEMA)) || [])[1];
+  if (!dataExport) return [];
+  const dir = path.dirname(SCHEMA);
+  return fs.readdirSync(dir)
+    .filter((f) => { const m = /^(\d{4}-\d{2}-\d{2})-.+\.sql$/.exec(f); return !!m && m[1] > dataExport; })
+    .sort()
+    .map((f) => path.join(dir, f));
+}
+
 function binarios() {
   const candidatos = [];
   try { candidatos.push(execFileSync('pg_config', ['--bindir'], { encoding: 'utf8' }).trim()); } catch (e) { /* sem pg_config */ }
@@ -104,9 +118,12 @@ async function subirPostgres({ comSchema = true } = {}) {
   };
   try {
     sql(`create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;`);
-    if (comSchema) sql(ddlDoSchema(JSON.parse(fs.readFileSync(SCHEMA, 'utf8'))));
+    if (comSchema) {
+      sql(ddlDoSchema(JSON.parse(fs.readFileSync(SCHEMA, 'utf8'))));
+      for (const f of migracoesDepoisDoExport()) sql(fs.readFileSync(f, 'utf8'));   // b822
+    }
   } catch (e) { parar(); throw e; }
   return { sql, parar, porta, sock, ddlDoSchema };   // b782: o socket vai junto (o PostgREST de verdade conecta por ele)
 }
 
-module.exports = { subirPostgres, ddlDoSchema, SCHEMA };
+module.exports = { subirPostgres, ddlDoSchema, SCHEMA, migracoesDepoisDoExport };

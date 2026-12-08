@@ -10,6 +10,7 @@
 //   - estoquista APROVA um pacote → a linha nasce no banco, na tabela da empresa;
 //   - admin reporta PROBLEMA sem fotos (b778) → linha 'problema' com descricao, local e qtd;
 //   - estoquista marca CONSERTADO → linha aprovada com o conserto registrado;
+//   - b822: veio produto DIFERENTE da nota (divergente) → a linha nasce com o produto que voltou e chega no painel;
 //   - nenhuma escrita (POST/PATCH) que esses fluxos fazem e recusada pelo PostgREST; e nenhuma linha cai na tabela de
 //     outra empresa.
 // Precisa do PostgreSQL 16 (initdb/pg_ctl) e baixa o PostgREST fixado (sha256 conferido). Roda com:
@@ -96,13 +97,36 @@ const EMPRESAS = [
       const lr = JSON.parse(pg.sql(`select row_to_json(t) from public.recados${e.sufixo} t where id = ${/^\d+$/.test(idRec) ? idRec : "'" + idRec + "'"} limit 1`) || 'null');
       ok(lr && lr.texto === txt + ' e o fio' && lr.ciente_por === 'esto', '  no banco: texto editado e ciente do estoquista (' + JSON.stringify(lr && { texto: lr.texto, ciente_por: lr.ciente_por }) + ')');
 
+      // 5. divergente (b822, V-34 — Codex 08/12): veio um produto DIFERENTE do da nota. A GOOD dava 500 (o check de
+      //    `tipo` da tabela nao tinha 'divergente') e a AMB/Girassol gravavam o produto da NOTA no lugar do que voltou.
+      //    O que voltou foi bipado pelo SKU APOSENTADO (de-para): grava o SKU atual, como nas outras gravacoes (b258/b512).
+      pg.sql(`insert into public.sku_depara${e.sufixo} (sku_antigo, sku_atual) values ('SKU-ANTIGO-${e.nome}', 'SKU-VOLTOU-${e.nome}')`);
+      const foto = (i) => 'https://127.0.0.1/storage/v1/object/public/fotos-problema/teste/' + e.nome + '-div-' + i + '.jpg';
+      const corpoDiv = Object.assign(base(5), {
+        produto_sku_esperado: 'SKU-' + e.nome, produto_correto_sku: 'SKU-ANTIGO-' + e.nome, produto_correto_titulo: 'Produto que voltou ' + e.nome,
+        fotos: [foto(1), foto(2), foto(3)], observacao: 'caixa trocada',
+      });
+      const r5 = await s.pedir(e.rota + '/api/triagem/divergente', { metodo: 'POST', cookie: esto, corpo: corpoDiv });
+      ok(r5.status === 200 && (json(r5) || {}).ok === true, '⚠️ DIVERGENTE grava no banco de verdade (' + r5.status + ' ' + String(r5.corpo).slice(0, 220) + ')');
+      const l5 = JSON.parse(linha(`shipment_id = '${base(5).shipment_id}'`) || 'null');
+      ok(!!l5 && (l5.tipo === 'divergente' || l5.status === 'divergente'), '  a linha nasce na fila divergente (' + JSON.stringify(l5 && { tipo: l5.tipo, status: l5.status }) + ')');
+      ok(!!l5 && l5.produto_sku === 'SKU-VOLTOU-' + e.nome && l5.produto_titulo === 'Produto que voltou ' + e.nome,
+        '⚠️ a linha guarda o produto que VOLTOU (com o SKU atual do de-para), nao o da nota (' + JSON.stringify(l5 && { produto_sku: l5.produto_sku, produto_titulo: l5.produto_titulo }) + ')');
+      ok(!!l5 && /NF tinha SKU SKU-[A-Za-z]+, mas voltou SKU SKU-ANTIGO-/.test(l5.problema_descricao || '') && /caixa trocada/.test(l5.problema_descricao || ''),
+        '  a descricao conta o esperado, o que voltou e a observacao');
+      ok(!!l5 && Array.isArray(l5.problema_fotos) && l5.problema_fotos.length === 3, '  as 3 fotos ficaram na linha (' + JSON.stringify(l5 && l5.problema_fotos && l5.problema_fotos.length) + ')');
+      const rp = await s.pedir(e.rota + '/api/admin/devolucoes', { cookie: dono });
+      const divs = ((json(rp) || {}).divergentes || []);
+      ok(rp.status === 200 && divs.some((x) => String(x.shipment_id) === base(5).shipment_id),
+        '⚠️ chega na fila DIVERGENTES do painel (' + rp.status + ', ' + divs.length + ' na fila)');
+
       // nada recusado pelo PostgREST nas escritas desta empresa
       const recusadas = rest.pedidos.slice(desde).filter((p) => /POST|PATCH|PUT|DELETE/.test(p.metodo) && p.status >= 400);
       ok(recusadas.length === 0, '⚠️ nenhuma escrita recusada pelo PostgREST (coluna inexistente, tipo, constraint)' + (recusadas.length ? ': ' + recusadas.map((p) => p.metodo + ' ' + p.caminho.slice(0, 80) + ' → ' + p.status + ' ' + p.erro).join(' | ') : ''));
     }
     // cada empresa na sua tabela
     const cont = (t) => Number(pg.sql(`select count(*) from public.${t}`));
-    ok(cont('devolucoes') === 3 && cont('devolucoes_amb') === 3 && cont('devolucoes_girassol') === 3, '⚠️ 3 linhas em cada tabela — nenhuma empresa gravou na tabela da outra (' + [cont('devolucoes'), cont('devolucoes_amb'), cont('devolucoes_girassol')].join('/') + ')');
+    ok(cont('devolucoes') === 4 && cont('devolucoes_amb') === 4 && cont('devolucoes_girassol') === 4, '⚠️ 4 linhas em cada tabela — nenhuma empresa gravou na tabela da outra (' + [cont('devolucoes'), cont('devolucoes_amb'), cont('devolucoes_girassol')].join('/') + ')');
 
     // o que o app LE e o banco de verdade nao tem (tabela/coluna): aparece aqui, como informacao
     const leiturasRecusadas = rest.pedidos.filter((p) => p.metodo === 'GET' && p.status >= 400);

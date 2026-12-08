@@ -1293,6 +1293,21 @@ let imagem = null;   // b200   // b196/v4.80 - motivo DESTE componente
     // b497 (Codex #411): a tela monta itens_devolvidos com os itens ESPERADOS da NF que foram bipados;
     // no divergente o que voltou e o produto_correto_*, entao a lista nao pode ser gravada (a GOOD tambem nao grava).
     delete d.itens_devolvidos;
+    /* b822 (V-34, Codex 08/12): o produto da linha e o que VOLTOU (produto_correto_*), como a GOOD grava (server.js,
+       /api/triagem/divergente). A tela manda produto_sku/produto_titulo = os da NOTA, e aqui eles iam direto pro banco:
+       o card e a NF de devolucao saiam com a peca da nota, e so a descricao citava a que voltou. De-para tambem no que
+       voltou (b258/b512: o SKU atual e o que comanda). */
+    if (d.produto_correto_sku) {
+      let skuVoltou = String(d.produto_correto_sku);
+      if (db && typeof db.resolverSku === 'function') {
+        try {
+          const dp = await db.resolverSku(skuVoltou);
+          if (dp && dp.trocado && dp.sku) skuVoltou = dp.sku;
+        } catch (e) { /* de-para e ajuda, nunca trava o registro */ }
+      }
+      d.produto_sku = skuVoltou;
+      d.produto_titulo = d.produto_correto_titulo || null;
+    }
     const r = await db.registrarTriagem({ ...d, status: 'divergente', funcionario: req.usuario });
     res.json(r.ok ? await completarRegistro(r, d) : r);
   });
