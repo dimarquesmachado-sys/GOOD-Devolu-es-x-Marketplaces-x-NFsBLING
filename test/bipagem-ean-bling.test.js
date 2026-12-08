@@ -164,6 +164,19 @@ const achou = (sku, gtin) => ({ ok: true, encontrado: true, sku, produto: { id: 
   soltaVelha(); await folga();
   ok(est().totalBipado === 1, '  b819: a resposta da antiga depois nao mexe na nova');
 
+  // b819 (Codex #663): a CAMERA (o scanner.js de producao) espera a pergunta ao Bling antes de dizer se conferiu — e fecha no ultimo
+  vm.runInContext(fs.readFileSync(path.join(RAIZ, 'public', 'js', 'scanner.js'), 'utf8'), cx);
+  est = triagem({ sku: 'KJDD-E-076-GOLD', ean: VELHO, quantidade: 2 });
+  responde = () => achou('KJDD-E-076-GOLD', NOVO);
+  await cx.processarLeituraBipagem(NOVO);
+  ok(est().totalBipado === 1 && el('scannerStatus').textContent === '✅ 1/2 - bipe o proximo', '  a camera: o EAN de agora conferido no Bling e um acerto (' + el('scannerStatus').textContent + ')');
+  await cx.processarLeituraBipagem(NOVO);
+  ok(est().totalBipado === 2 && el('scannerStatus').textContent === '✅ Completo! 2/2', '  a camera: o ultimo completa (' + el('scannerStatus').textContent + ')');
+  est = triagem({ sku: 'KJDD-E-076-GOLD', ean: VELHO });
+  responde = () => achou('KJDD-E-076-GOLD', '7890000000035');
+  await cx.processarLeituraBipagem(NOVO);
+  ok(est().totalBipado === 0 && el('scannerStatus').textContent === '⚠️ EAN nao confere com o esperado', '  a camera: o Bling com outro EAN, nao confere');
+
   // as 3 empresas usam este arquivo, com o ?v= novo
   const goodHtml = fs.readFileSync(path.join(RAIZ, 'public', 'index.html'), 'utf8'), ambHtml = fs.readFileSync(path.join(RAIZ, 'amb-devolucoes', 'public-AMB', 'index-AMB.html'), 'utf8');
   ok(goodHtml.includes('<script src="js/bipagem.js?v=b819"></script>') && ambHtml.includes('<script src="js-AMB/bipagem.js?v=b819"></script>'), '  o ?v= da bipagem na GOOD e na fabrica (AMB e Girassol)');
