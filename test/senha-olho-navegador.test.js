@@ -58,6 +58,9 @@ const FONTE = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'senha-
         const logins = []; page.on('request', (r) => { if (r.method() === 'POST' && /\/api\/auth\/login$/.test(r.url())) logins.push(r.url()); });
         await page.goto('http://127.0.0.1:' + s.porta + e.rota + '/', { waitUntil: 'load' });
         await page.waitForSelector('#loginScreen.show #loginOlho', { timeout: 10000 });
+        // b821 — a tela poe o cursor no Usuario 100 ms DEPOIS de aparecer (o setTimeout do auth.js, nas 3 empresas). Sem
+        // esperar isso, o cursor pulava pro Usuario depois do toque no olho (medido: foco "loginUser" em 2 de 10 rodadas)
+        await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'loginUser', null, { timeout: 10000 });
         await page.fill('#loginUser', 'esto');
         await page.fill('#loginPass', 'Senha-Comprida-1');
         const med = () => page.evaluate(() => {
@@ -77,18 +80,18 @@ const FONTE = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'senha-
         await page.focus('#loginPass');
         if (t.cel) await page.tap('#loginOlho'); else await page.click('#loginOlho');
         const b = await med();
-        ok(b.tipo === 'text' && b.valor === 'Senha-Comprida-1' && b.riscado && b.pressed === 'true' && b.nome === 'Esconder a senha' && b.foco === 'loginPass', rot + 'tocou: a senha aparece (a mesma), o olho riscado, o cursor no campo');
+        ok(b.tipo === 'text' && b.valor === 'Senha-Comprida-1' && b.riscado && b.pressed === 'true' && b.nome === 'Esconder a senha' && b.foco === 'loginPass', rot + 'tocou: a senha aparece (a mesma), o olho riscado, o cursor no campo (' + JSON.stringify([b.tipo, b.valor === 'Senha-Comprida-1', b.riscado, b.pressed, b.foco]) + ')');
         if (CAPTURA) await page.screenshot({ path: path.join(CAPTURA, e.nome + '-' + t.w + '.png') });
         if (t.cel) await page.tap('#loginOlho'); else await page.click('#loginOlho');
         const c = await med();
-        ok(c.tipo === 'password' && !c.riscado && c.pressed === 'false' && c.nome === 'Mostrar a senha' && c.foco === 'loginPass', rot + 'tocou de novo: esconde');
+        ok(c.tipo === 'password' && !c.riscado && c.pressed === 'false' && c.nome === 'Mostrar a senha' && c.foco === 'loginPass', rot + 'tocou de novo: esconde (' + JSON.stringify([c.tipo, c.riscado, c.pressed, c.foco]) + ')');
         await page.waitForTimeout(150);
         ok(logins.length === 0, rot + 'tocar no olho nao tenta entrar');
         if (t.w === 412) {   // o Enter continua entrando (uma vez por empresa: o login de verdade)
           await page.press('#loginPass', 'Enter');
           await page.waitForSelector('#appContainer', { state: 'visible', timeout: 10000 }).catch(() => {});
           const entrou = await page.evaluate(() => getComputedStyle(document.getElementById('appContainer')).display !== 'none');
-          ok(logins.length === 1 && entrou, rot + 'o Enter no campo entra de verdade (o login nao mudou)');
+          ok(logins.length === 1 && entrou, rot + 'o Enter no campo entra de verdade (o login nao mudou) (' + JSON.stringify([logins.length, entrou]) + ')');
         }
         ok(errosJs.length === 0, rot + 'sem erro de JS' + (errosJs.length ? ': ' + errosJs.join(' | ') : ''));
         await ctx.close();
