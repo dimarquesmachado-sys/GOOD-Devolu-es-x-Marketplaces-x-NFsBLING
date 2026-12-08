@@ -49,7 +49,13 @@ async function checarSessao() {
   loginScreen.classList.add('show');
   appContainer.style.display = 'none';
   // Foca direto no campo usuario pra agilizar
-  setTimeout(() => document.getElementById('loginUser')?.focus(), 100);
+  // b824 (V-36) - so se nenhum campo do login ja estiver em uso: se a senha recebeu o foco nesses 100ms, puxar o foco
+  // pro usuario mandava o resto da digitacao pro campo errado (a bateria pegou usuario "estos1" e senha vazia)
+  setTimeout(() => {
+    const ativo = document.activeElement;
+    if (ativo && loginScreen.contains(ativo)) return;
+    document.getElementById('loginUser')?.focus();
+  }, 100);
   return false;
 }
 
