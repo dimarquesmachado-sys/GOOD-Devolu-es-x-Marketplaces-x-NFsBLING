@@ -627,7 +627,7 @@ app.get('/health', (req, res) => {
       // era checado ANTES de entrar na fila da empresa, nao antes de sair —
       // um candidato "desistido" ainda batia no Bling depois de esperar
       // numa pausa de 429. Este arquivo so acompanha o numero do build.
-      version: '9.126.336 (b822: V-34 divergente grava nas 3 empresas, com o produto que voltou)',   // b744: SEM encadear os builds anteriores — a historia e do git, nao desta linha
+      version: '9.126.337 (b823: V-35 fotos que nao ligaram a devolucao: a tela avisa e anexa de novo)',   // b744: SEM encadear os builds anteriores — a historia e do git, nao desta linha
     server_js_sha1: HASH_SERVER,
     boot_em: BOOT_EM,
     uptime_min: Math.round(process.uptime() / 60),
@@ -3940,6 +3940,32 @@ app.post('/api/triagem/problema', requerEstoquista, exigirFotosValidas, async (r
 // Diferenca pro APROVADO: SKU eh diferente, precisa de bipagem
 // do EAN do produto que voltou (B), nao do esperado (A).
 // ============================================================
+// b823 (V-35, Codex 08/12): ANEXAR DE NOVO as fotos que nao ficaram ligadas a devolucao. Na AMB/Girassol o servidor grava a
+// linha e depois liga as fotos, e a tela (unica das 3) oferece "📎 Anexar as fotos" quando essa segunda parte falha. A GOOD
+// grava as fotos no proprio insert (nao produz esse meio-termo); a rota existe aqui pelo contrato da tela unica (toda chamada
+// do front existe nos dois lados — test/tela-unica-contrato-api) e faz o mesmo que a da fabrica: junta, sem repetir.
+const UUID_TRIAGEM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+app.post('/api/triagem/:id/fotos', requerEstoquista, exigirFotosValidas, async (req, res) => {
+  const b = (req.body && req.body.dados) || req.body || {};
+  const novas = (Array.isArray(b.fotos) ? b.fotos : []).filter((f) => typeof f === 'string' && f);
+  if (!novas.length) return res.status(400).json({ ok: false, erro: 'nenhuma foto pra anexar' });
+  if (!supabase) return res.status(500).json({ ok: false, erro: 'Supabase nao configurado' });
+  const id = String(req.params.id || '');
+  if (!UUID_TRIAGEM.test(id)) return res.status(404).json({ ok: false, erro: 'triagem nao encontrada' });   // id da GOOD e uuid
+  try {
+    const { data, error } = await supabase.from('devolucoes').select('id, problema_fotos').eq('id', id).limit(1);
+    if (error) return res.status(502).json({ ok: false, erro: error.message });
+    if (!data || !data.length) return res.status(404).json({ ok: false, erro: 'triagem nao encontrada' });
+    const ja = Array.isArray(data[0].problema_fotos) ? data[0].problema_fotos : [];
+    const todas = Array.from(new Set(ja.concat(novas)));
+    const u = await supabase.from('devolucoes').update({ problema_fotos: todas }).eq('id', id).select('id');
+    if (u.error) return res.status(502).json({ ok: false, erro: u.error.message });
+    return res.json({ ok: true, fotos: todas.length });
+  } catch (e) {
+    return res.status(502).json({ ok: false, erro: e.message });
+  }
+});
+
 app.post('/api/triagem/divergente', requerEstoquista, exigirFotosValidas, async (req, res) => {
   {
     const pend = await recadoPendente(req.body?.dados || req.body);

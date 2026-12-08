@@ -11,6 +11,7 @@
 //   - admin reporta PROBLEMA sem fotos (b778) → linha 'problema' com descricao, local e qtd;
 //   - estoquista marca CONSERTADO → linha aprovada com o conserto registrado;
 //   - b822: veio produto DIFERENTE da nota (divergente) → a linha nasce com o produto que voltou e chega no painel;
+//   - b823: anexar de novo as fotos que ficaram pendentes (junta, sem repetir), nas 3;
 //   - nenhuma escrita (POST/PATCH) que esses fluxos fazem e recusada pelo PostgREST; e nenhuma linha cai na tabela de
 //     outra empresa.
 // Precisa do PostgreSQL 16 (initdb/pg_ctl) e baixa o PostgREST fixado (sha256 conferido). Roda com:
@@ -119,6 +120,19 @@ const EMPRESAS = [
       const divs = ((json(rp) || {}).divergentes || []);
       ok(rp.status === 200 && divs.some((x) => String(x.shipment_id) === base(5).shipment_id),
         '⚠️ chega na fila DIVERGENTES do painel (' + rp.status + ', ' + divs.length + ' na fila)');
+
+      // 6. b823 (V-35): anexar de novo as fotos que ficaram pendentes (o meio-termo e da fabrica; a GOOD grava as fotos
+      //    no proprio insert, mas tem a rota pelo contrato da tela unica). Junta com as que ja estao, sem repetir;
+      //    registro que nao existe → 404.
+      {
+        const ra = await s.pedir(e.rota + '/api/triagem/' + l5.id + '/fotos', { metodo: 'POST', cookie: esto, corpo: { fotos: [foto(3), foto(4)] } });
+        const la = JSON.parse(linha(`id = '${l5.id}'`) || 'null');
+        ok(ra.status === 200 && (json(ra) || {}).ok === true && la && Array.isArray(la.problema_fotos) && la.problema_fotos.length === 4 && la.problema_fotos[3] === foto(4),
+          '⚠️ ANEXAR FOTOS de novo: junta com as 3 que ja estavam, sem repetir (' + ra.status + ', ' + JSON.stringify(la && la.problema_fotos && la.problema_fotos.length) + ' fotos)');
+        const inexistente = e.nome === 'GOOD' ? '00000000-0000-4000-8000-000000000000' : '999999';
+        const r404 = await s.pedir(e.rota + '/api/triagem/' + inexistente + '/fotos', { metodo: 'POST', cookie: esto, corpo: { fotos: [foto(1)] } });
+        ok(r404.status === 404, '  registro que nao existe → 404 (' + r404.status + ')');
+      }
 
       // nada recusado pelo PostgREST nas escritas desta empresa
       const recusadas = rest.pedidos.slice(desde).filter((p) => /POST|PATCH|PUT|DELETE/.test(p.metodo) && p.status >= 400);
