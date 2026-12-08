@@ -627,7 +627,7 @@ app.get('/health', (req, res) => {
       // era checado ANTES de entrar na fila da empresa, nao antes de sair —
       // um candidato "desistido" ainda batia no Bling depois de esperar
       // numa pausa de 429. Este arquivo so acompanha o numero do build.
-      version: '9.126.333 (b819: bipagem do EAN de agora no Bling — a camera espera a resposta; pergunta por triagem)',   // b744: SEM encadear os builds anteriores — a historia e do git, nao desta linha
+      version: '9.126.334 (b820: a camera no teste da bipagem com o EAN de agora — o fechamento do V-32)',   // b744: SEM encadear os builds anteriores — a historia e do git, nao desta linha
     server_js_sha1: HASH_SERVER,
     boot_em: BOOT_EM,
     uptime_min: Math.round(process.uptime() / 60),
