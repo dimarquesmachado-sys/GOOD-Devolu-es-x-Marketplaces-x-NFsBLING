@@ -1312,6 +1312,24 @@ let imagem = null;   // b200   // b196/v4.80 - motivo DESTE componente
     res.json(r.ok ? await completarRegistro(r, d) : r);
   });
 
+  /* b823 (V-35, Codex 08/12): FOTOS QUE FICARAM PENDENTES. O completarRegistro grava a linha e DEPOIS liga as fotos;
+     quando essa segunda parte falha, a resposta diz `pendentes: ['problema_fotos']` — e a tela anunciava "+ 3 fotos" e
+     limpava a selecao. As fotos ja estao no Storage (as URLs vieram do upload deste servidor); aqui a tela liga de novo
+     as mesmas fotos ao registro ja criado. Junta com as que ja estiverem la, sem repetir. Mesma porta de fotos das outras
+     rotas (exigirFotosValidas). A GOOD grava as fotos no proprio insert (nao tem esse meio-termo). */
+  router.post('/api/triagem/:id/fotos', auth.requerLogin, exigirFotosValidas, async (req, res) => {
+    const b = corpo(req);
+    const novas = (Array.isArray(b.fotos) ? b.fotos : []).filter((f) => typeof f === 'string' && f);
+    if (!novas.length) return res.status(400).json({ ok: false, erro: 'nenhuma foto pra anexar' });
+    const atual = await db.obterTriagem(req.params.id);
+    if (!atual.ok) return res.status(atual.erro === 'triagem nao encontrada' ? 404 : 502).json({ ok: false, erro: atual.erro });
+    const ja = Array.isArray(atual.registro.problema_fotos) ? atual.registro.problema_fotos : [];
+    const todas = Array.from(new Set(ja.concat(novas)));
+    const u = await db.atualizarTriagem(req.params.id, { problema_fotos: todas });
+    if (!u.ok) return res.status(502).json({ ok: false, erro: u.erro });
+    res.json({ ok: true, fotos: todas.length });
+  });
+
   /** Chegou com defeito mas o estoquista CONSERTOU: entra como aprovado,
    *  com o registro do conserto na descricao. Se usou peca de outra
    *  unidade em defeito, marca a retirada (canibalizacao). */

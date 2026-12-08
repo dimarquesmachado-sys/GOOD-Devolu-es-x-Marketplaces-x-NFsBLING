@@ -179,6 +179,7 @@ async function confirmarAprovar() {
     const d = await r.json();
     if (d && d.ok && d.aviso) toast('⚠️ ' + d.aviso, 'warn');   // b520: salvo, mas com pendencia — avisa
     if (d.ok) {
+      avisarFotosPendentes(d, payload.fotos);   // b823
       fecharModal('modalAprovar');
       mostrarSucesso('✅ Incluido no estoque!', 'Diego ja foi avisado. Quando for emitir, basta clicar em "Abrir NF no Bling" no painel.');
       // b524 - AUDITORIA (Codex, b520): o sucesso trocava o aviso na hora; com pendencia, o aviso fica
@@ -329,6 +330,84 @@ function mostrarSucesso(titulo, mensagem) {
   // Remove os botoes de triagem
   const botoes = document.querySelector('.triagem-botoes');
   if (botoes) botoes.style.display = 'none';
+}
+
+// ================ FOTOS QUE FICARAM PENDENTES (b823) ================
+// b823 (V-35, Codex 08/12): na AMB/Girassol o servidor grava a linha e DEPOIS liga as fotos. Quando essa segunda parte
+// falha, a resposta vem com `pendentes: ['problema_fotos']` (e o `aviso`) — e a tela anunciava "+ 3 fotos" e limpava a
+// selecao: as fotos (ja no Storage) ficavam soltas e ninguem sabia. Agora fica um aviso que NAO some com a limpeza da
+// tela, com o botao que liga de novo as MESMAS fotos ao registro ja criado (POST /api/triagem/:id/fotos).
+function fotosFicaramPendentes(d) {
+  return !!(d && d.ok && Array.isArray(d.pendentes) && d.pendentes.indexOf('problema_fotos') !== -1 &&
+    d.registro && d.registro.id != null);
+}
+
+// o aviso fica preso embaixo da tela: o fim da pagina ganha o espaco dele, pra os botoes da triagem seguinte nao
+// ficarem escondidos atras
+function espacoDoAvisoDeFotos() {
+  const caixa = document.getElementById('fotosPendentes');
+  const altura = caixa && caixa.children.length ? caixa.offsetHeight + 16 : 0;
+  document.body.style.paddingBottom = altura ? altura + 'px' : '';
+}
+
+function avisarFotosPendentes(d, fotos) {
+  const lista = (Array.isArray(fotos) ? fotos : []).filter(Boolean);
+  if (!fotosFicaramPendentes(d) || !lista.length) return false;
+  const id = String(d.registro.id);
+  let caixa = document.getElementById('fotosPendentes');
+  if (!caixa) {
+    caixa = document.createElement('div');
+    caixa.id = 'fotosPendentes';
+    caixa.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:9000;display:flex;flex-direction:column;gap:6px;';
+    document.body.appendChild(caixa);
+  }
+  const item = document.createElement('div');
+  item.className = 'fotos-pendentes-item';
+  item.setAttribute('data-registro', id);
+  item.style.cssText = 'background:#fff4e5;border:2px solid #e8590c;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.35;color:#5c2b00;box-shadow:0 2px 8px rgba(0,0,0,.2);';
+  const titulo = (d.registro.produto_titulo || d.registro.produto_sku || '').toString();
+  item.innerHTML =
+    '<div><b>⚠️ A devolução foi salva, mas as ' + lista.length + ' fotos NÃO ficaram ligadas a ela.</b></div>' +
+    (titulo ? '<div style="margin-top:2px;opacity:.85;">' + escapeHtml(titulo) + '</div>' : '') +
+    '<div class="fotos-pendentes-msg" style="margin-top:4px;"></div>' +
+    '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">' +
+      '<button type="button" class="fotos-pendentes-anexar" style="flex:1;min-width:150px;padding:10px;border:0;border-radius:8px;background:#e8590c;color:#fff;font-weight:700;font-size:15px;">📎 Anexar as fotos</button>' +
+      '<button type="button" class="fotos-pendentes-fechar" style="padding:10px 14px;border:1px solid #e8590c;border-radius:8px;background:#fff;color:#5c2b00;">Fechar</button>' +
+    '</div>';
+  caixa.appendChild(item);
+  const msg = item.querySelector('.fotos-pendentes-msg');
+  const btn = item.querySelector('.fotos-pendentes-anexar');
+  const tirar = () => { item.remove(); espacoDoAvisoDeFotos(); };
+  item.querySelector('.fotos-pendentes-fechar').onclick = tirar;
+  btn.onclick = async () => {
+    btn.disabled = true;
+    btn.textContent = 'Anexando...';
+    msg.textContent = '';
+    try {
+      const r = await fetch(`${window.APP_BASE || ''}/api/triagem/${encodeURIComponent(id)}/fotos`, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fotos: lista }),
+      });
+      let j = null;
+      try { j = await r.json(); } catch (e) { j = null; }
+      if (r.ok && j && j.ok) {
+        item.style.background = '#e9f7ef'; item.style.borderColor = '#2b8a3e'; item.style.color = '#1b4d2b';
+        item.innerHTML = '<b>✅ Fotos anexadas à devolução.</b>';
+        espacoDoAvisoDeFotos();
+        setTimeout(tirar, 4000);
+        return;
+      }
+      msg.textContent = 'Não anexou: ' + ((j && j.erro) || ('erro ' + r.status)) + '. Tente de novo.';
+    } catch (e) {
+      msg.textContent = 'Sem conexão com o servidor. Tente de novo.';
+    }
+    btn.disabled = false;
+    btn.textContent = '📎 Anexar as fotos';
+    espacoDoAvisoDeFotos();
+  };
+  espacoDoAvisoDeFotos();
+  return true;
 }
 
 // ================ TRIAGEM - PROBLEMA ================
@@ -498,6 +577,8 @@ async function enviarProblema() {
       }
       if (semFotos) fecharModal('modalProblema');   // b778: sem camera, o modal ainda esta aberto
       toast('🔧 Consertado! Vai pro estoque.', 'ok');
+      if (dc.aviso) toast('⚠️ ' + dc.aviso, 'warn');   // b823: salvo, mas com pendencia — avisa (como o aprovar)
+      avisarFotosPendentes(dc, pc.fotos);   // b823
       window.fotosUploadadas = [];
       mostrarSucesso('🔧 Produto consertado!', 'Foi pra fila de aprovadas — o Diego emite a NF e inclui no estoque.');
       limparTelaDepoisDeGravar(2600);
@@ -513,6 +594,8 @@ async function enviarProblema() {
     if (d.ok) {
       if (semFotos) fecharModal('modalProblema');   // b778: sem camera, o modal ainda esta aberto
       toast('Problema enviado!', 'ok');
+      if (d.aviso) toast('⚠️ ' + d.aviso, 'warn');   // b823: salvo, mas com pendencia — avisa (como o aprovar)
+      avisarFotosPendentes(d, payload.fotos);   // b823
       window.fotosUploadadas = [];
       var etq = {
         nf: payload.nf_numero || null,
@@ -787,12 +870,16 @@ async function encerrarDivergente() {
       window._fluxoDivergente = false;
       window._fotosDivergente = [];
       window.fotosUploadadas = [];
+      // b823 (V-35): o "+ N fotos" so quando as fotos ficaram mesmo ligadas
+      const fotosPend = avisarFotosPendentes(d, fotosOk);
+      if (d.aviso) toast('⚠️ ' + d.aviso, 'warn');
 
       mostrarSucesso(
         '🔄 Produto Divergente registrado!',
-        `Esperado: ${divergenteEstado.produtoEsperado.sku} · Voltou: ${divergenteEstado.produtoCorreto.sku} (${divergenteEstado.qtd} un) + ${fotosOk.length} fotos. Diego vai analisar.`
+        `Esperado: ${divergenteEstado.produtoEsperado.sku} · Voltou: ${divergenteEstado.produtoCorreto.sku} (${divergenteEstado.qtd} un)` +
+          (fotosPend ? ' — as fotos NÃO ficaram ligadas (veja o aviso embaixo).' : ` + ${fotosOk.length} fotos. Diego vai analisar.`)
       );
-      toast('Divergente registrado!', 'ok');
+      if (!d.aviso) toast('Divergente registrado!', 'ok');
       limparTelaDepoisDeGravar(2800);
     } else if (r.status === 409 && d.erro === 'duplicata') {
       fecharModal('modalConfirmacaoDivergente');
@@ -930,6 +1017,7 @@ async function encerrarParcial() {
       window._fluxoParcial = false;
       window._fotosParcial = [];
       window.fotosUploadadas = [];
+      avisarFotosPendentes(d, fotosOk);   // b823
 
       mostrarSucesso(
         '📦 Devolução PARCIAL registrada!',
