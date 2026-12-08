@@ -122,7 +122,7 @@ function atualizarBotaoParcial() {
   }
 }
 
-function processarBipagem(codigo) {
+function processarBipagem(codigo, jaNoBling) {
   if (!codigo) return;
 
   // v3.19.1 - matching tolerante: EAN comparado DIGITO a DIGITO (imune a
@@ -135,6 +135,9 @@ function processarBipagem(codigo) {
     if (it.bipados >= it.quantidade) return false;
     const eanDig = String(it.ean || '').replace(/\D/g, '');
     if (eanDig && codDigitos.length >= 8 && eanDig === codDigitos) return true;
+    // b818 (V-32): o EAN de AGORA no Bling (trocado depois da venda) vale junto com o da NF — eanTalvezTrocadoNaBipagem
+    const agoraDig = String(it.eanAgora || '').replace(/\D/g, '');
+    if (agoraDig && codDigitos.length >= 8 && agoraDig === codDigitos) return true;
     const sku = String(it.sku || '').trim().toUpperCase();
     if (sku && sku !== '-' && sku === codUpper) return true;
     return false;
@@ -169,6 +172,8 @@ function processarBipagem(codigo) {
 
     // v3.17.0: atualiza botao parcial (aparece se 1 <= bipado < total)
     atualizarBotaoParcial();
+  } else if (!jaNoBling && eanTalvezTrocadoNaBipagem(codigo, codDigitos)) {
+    // b818 (V-32): o EAN pode ter sido trocado no Bling depois da venda — pergunta o de agora; o erro (e a conta dele) só depois
   } else {
     // ❌ BIPAGEM ERRADA
     bipagemEstado.tentativasErro++;
@@ -180,6 +185,7 @@ function processarBipagem(codigo) {
       .map(it => {
         const partes = [];
         if (it.ean && it.ean !== '-') partes.push(it.ean);
+        if (it.eanAgora && it.eanAgora !== String(it.ean || '').replace(/\D/g, '')) partes.push(it.eanAgora + ' (Bling agora)');   // b818 (V-32)
         if (it.sku && it.sku !== '-') partes.push('SKU ' + it.sku);
         return partes.join(' / ') || '-';
       })
@@ -195,6 +201,40 @@ function processarBipagem(codigo) {
       atualizarBotaoForcar();
     }
   }
+}
+
+// b818 (V-32) — O EAN TROCADO NO BLING DEPOIS DA VENDA. O dono, depois do KJDD-E-076-GOLD da GOOD (o EAN corrigido no Bling: o
+// produto chegou com o novo, o Bling ainda tinha o velho): "O EAN tem q conversar la com o Bling... Bling x WMS x Checkout
+// Offline e até o devoluções". A bipagem confere com o EAN da NF da VENDA (o de quando foi vendida): a caixa que volta com o EAN
+// de agora dava "bipagem errada". Agora o código de barras que não confere com nenhum item que falta: pergunta ao Bling o EAN DE
+// AGORA de cada item que falta (pelo SKU — /api/produto/ean-por-sku no modo SKU: SKU é SKU), uma vez por item nesta bipagem; o
+// de agora passa a valer JUNTO com o da NF (a caixa antiga, com o código de antes, continua valendo). Sem resposta do Bling,
+// nada muda (o próximo código pergunta de novo). → true: a pergunta começou (ou já está em andamento) — sem o erro agora
+let conferindoEanBipagem = false;
+function eanTalvezTrocadoNaBipagem(codigo, codDigitos) {
+  if (codDigitos.length < 8 || codDigitos.length > 14) return false;
+  const estado = bipagemEstado;
+  const falta = estado.itensEsperados.filter(it => it.bipados < it.quantidade && it.sku && it.sku !== '-' && !it.eanConferido);
+  if (!falta.length) return false;
+  if (conferindoEanBipagem) { beepErro(); return true; }
+  conferindoEanBipagem = true;
+  (async () => {
+    try {
+      const skus = new Map();   // um por SKU (sem diferença de caixa), perguntado com a grafia da NF
+      for (const it of falta) { const s = String(it.sku).trim().toUpperCase(); if (!skus.has(s)) skus.set(s, String(it.sku).trim()); }
+      for (const [s, grafia] of skus) {
+        let d = null;
+        try { const r = await fetch(`${window.APP_BASE || ''}/api/produto/ean-por-sku/${encodeURIComponent(grafia)}`); d = await r.json(); } catch (e) { d = null; }
+        if (bipagemEstado !== estado) return;   // outra triagem começou: a resposta não é desta
+        if (!d || d.ok !== true || typeof d.encontrado !== 'boolean') continue;   // não deu pra saber deste: pergunta de novo no próximo
+        const agora = d.encontrado && d.produto ? String(d.produto.gtin || '').replace(/\D/g, '') : '';
+        for (const it of estado.itensEsperados) if (String(it.sku || '').trim().toUpperCase() === s) { it.eanConferido = true; it.eanAgora = agora || null; }
+        if (agora && agora === codDigitos) break;
+      }
+    } finally { conferindoEanBipagem = false; }
+    processarBipagem(codigo, true);
+  })();
+  return true;
 }
 
 function atualizarBotaoForcar() {
