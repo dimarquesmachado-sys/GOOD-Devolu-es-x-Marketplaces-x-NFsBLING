@@ -241,7 +241,7 @@ jobs:
               apontado e voltar pra fila (isso custou 10 apontamentos em 3
               rodadas no #203)
             - rode `node test/*.test.js` e o boot real antes de subir
-            - bump de versao em server.js e amb-devolucoes/app-AMB.js
+            - NAO suba numero de versao: ela e automatica desde 11/12 (CLAUDE.md, lib/versao-automatica); no HTML o ?v= fica `auto`
             - ao consertar um lado (GOOD ou AMB), confira o outro ANTES de subir
             - NUNCA mergeie por conta propria
 
