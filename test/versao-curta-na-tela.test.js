@@ -16,11 +16,13 @@ for (const f of ['public/js/auth.js', 'amb-devolucoes/public-AMB/js-AMB/auth.js'
   ok(fn(longa) === '9.126.255 (b741)', '⚠️ ' + f + ': a linha longa vira "9.126.255 (b741)". Veio: ' + fn(longa));
   ok(fn('9.126.258 (b744: tela mostra so numero e build)') === '9.126.258 (b744)', '  ' + f + ': build normal');
   ok(fn('Devolucoes b744') === 'Devolucoes b744' && fn('') === '?' && fn(undefined) === '?', '  ' + f + ': formato da fabrica passa inteiro; vazio vira ?');
-  ok(/span\.title = String\(d\.version/.test(src) && /versaoCurta\(d\.version\)/.test(src), '  ' + f + ': a tela usa versaoCurta e guarda a descricao no title');
+  // 11/12 - versao automatica: o /health diz "versão dd/mm hh:mm" e a tela mostra "server versão 11/12 14:05" (sem o "v" na frente)
+  ok(fn('versão 11/12 14:05') === 'versão 11/12 14:05' && fn('Devolucoes versão 11/12 14:05') === 'Devolucoes versão 11/12 14:05', '⚠️ ' + f + ': a versao automatica passa inteira');
+  ok(/span\.title = String\(d\.version/.test(src) && /`server \$\{versaoCurta\(d\.version\)\}`/.test(src), '  ' + f + ': a tela usa versaoCurta ("server versão ...", sem "vversão") e guarda a descricao no title');
 }
 const srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-const m = srv.match(/version: '([^']*)'/);
-ok(m && m[1].length <= 120 && !/; b7\d\d:/.test(m[1]), '⚠️ a linha version do server.js e curta (<=120) e NAO encadeia builds anteriores. Tamanho: ' + (m ? m[1].length : '?'));
+// 11/12: a version do /health e automatica (lib/versao-automatica) — nao ha mais numero de build pra encadear
+ok(/version: 'versão ' \+ VERSAO_GOOD\.texto,/.test(srv), '⚠️ a linha version do server.js e a automatica ("versão dd/mm hh:mm"), sem numero de build');
 console.log('');
 console.log(falhas === 0 ? '=== TODOS OS CASOS PASSARAM' : '=== ' + falhas + ' FALHA(S)');
 process.exit(falhas ? 1 : 0);

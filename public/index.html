@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>GOOD - Devolucoes Marketplaces</title>
-  <link rel="stylesheet" href="styles.css?v=3276">
+  <link rel="stylesheet" href="styles.css?v=auto">
   <style>
     /* v4.50 - o quadro do defeito abre inteiro; so a LISTA rola por dentro,
        pra o titulo, a busca e os botoes ficarem sempre a vista */
@@ -654,33 +654,33 @@
        7. triagem   -> usa bipagemEstado, fecharModal, etc
        8. app       -> entry point (DOM refs, event listeners, init)
        ============================================================ -->
-  <script src="js/helpers.js?v=4560"></script>
-  <script src="js/auth.js?v=b824"></script>
-  <script src="js/senha-olho.js?v=b817"></script>   <!-- b817: o olho da senha no login (um arquivo pras 3 empresas) -->
-  <script src="js/scanner.js?v=b819"></script>
-  <script src="js/camera.js?v=b761"></script>
-  <script src="js/bipagem.js?v=b819"></script>
+  <script src="js/helpers.js?v=auto"></script>
+  <script src="js/auth.js?v=auto"></script>
+  <script src="js/senha-olho.js?v=auto"></script>   <!-- b817: o olho da senha no login (um arquivo pras 3 empresas) -->
+  <script src="js/scanner.js?v=auto"></script>
+  <script src="js/camera.js?v=auto"></script>
+  <script src="js/bipagem.js?v=auto"></script>
   <!-- b516: a tela de bipe e UNICA (public/js/busca.js) e le os dados da empresa daqui — na GOOD, a raiz. -->
   <script>window.APP_BASE = ''; window.APP_EMPRESA = 'good'; window.APP_PASTA_CHECKOUT = 'good-checkout-offline';</script>
   <style>:root { --marca: #561A9E; --sobre-marca: #fff; --escuro: #4a148c; --marca-claro: #7B3FC4; --marca-texto: #561A9E; }</style>   <!-- 14/10: + as 2 cores que a ficha de defeitos unica usa -->
-  <script src="js/busca.js?v=4798"></script>
+  <script src="js/busca.js?v=auto"></script>
   <script src="https://cdn.jsdelivr.net/npm/qz-tray@2.2.4/qz-tray.js" integrity="sha384-eMCJjoa43DLpNZRyAjocYkZuahMjTlfLpm5i5MD/QGBM8dBbMG0xtjp50LA4vyhe" crossorigin="anonymous"></script>
-  <script src="js/etiqueta.js?v=b667"></script>
-  <script src="js/triagem.js?v=b823"></script>
+  <script src="js/etiqueta.js?v=auto"></script>
+  <script src="js/triagem.js?v=auto"></script>
   <!-- b779 (V-08): versao EXATA + integrity — o navegador recusa o arquivo se o CDN entregar outro byte (o `@5` mudava sozinho a cada versao nova). Hash conferido por test/scripts-externos-integridade.test.js -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous"></script>
   <!-- v5 - le QR code no COMPUTADOR (o BarcodeDetector so existe no Android) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" integrity="sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx" crossorigin="anonymous"></script>
-  <script src="js/ocr.js?v=4560"></script>
-  <script src="js/app.js?v=4562"></script>
+  <script src="js/ocr.js?v=auto"></script>
+  <script src="js/app.js?v=auto"></script>
   <!-- v4.34 - colar/arrastar imagem da etiqueta na busca -->
-  <script src="js/colar-imagem.js?v=4798"></script>
+  <script src="js/colar-imagem.js?v=auto"></script>
   <!-- v4.50 - ciclo do estoque de defeitos (ficha, pecas, pedidos) -->
   <script>window.FOTO_SEM_BLING = true;   /* 14/10: a GOOD tem o modo sem-Bling da foto (a ficha unica escolhe por isto) */</script>
-  <script src="js/defeitos-ficha.js?v=b722"></script>
+  <script src="js/defeitos-ficha.js?v=auto"></script>
   <!-- b289: o modal de lançar defeito, COMPARTILHADO entre as telas.
        O prefixo das rotas e parametro — a AMB instala com '/amb'. -->
-  <script src="js/lancar-defeito.js?v=8"></script>
+  <script src="js/lancar-defeito.js?v=auto"></script>
   <script>
     // Triagem (GOOD): prefixo vazio
     if (window.LancarDefeito) window.LancarDefeito.instalar({ prefixo: '' });

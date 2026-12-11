@@ -30,9 +30,11 @@ const PAINEL_GOOD = require(path.join(__dirname, '..', 'lib', 'painel-unico.js')
   fs.readFileSync(path.join(__dirname, '..', 'amb-devolucoes', 'public-AMB', 'painel-AMB.html'), 'utf8'));
 for (const tela of TELAS.concat(['painel-devolucoes.html (montado)'])) {
   const s = tela.endsWith('(montado)') ? PAINEL_GOOD.replace(/src="\/js\//g, 'src="js/') : fs.readFileSync(path.join(PUB, tela), 'utf8');
-  for (const m of s.matchAll(/(js\/[\w-]+\.js)\?v=(\d+)/g)) {
+  // 11/12: o ?v= e AUTOMATICO (`auto` no fonte; o servidor poe a marca do arquivo, a mesma em toda tela —
+  // test/versao-automatica-servida). Este teste segue pegando a classe: uma tela com numero cravado desalinha.
+  for (const m of s.matchAll(/(js\/[\w-]+\.js)\?v=(\w+)/g)) {
     versoes[m[1]] = versoes[m[1]] || {};
-    versoes[m[1]][tela] = Number(m[2]);
+    versoes[m[1]][tela] = m[2];
   }
 }
 

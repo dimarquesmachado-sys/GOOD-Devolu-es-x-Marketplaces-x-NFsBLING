@@ -20,9 +20,9 @@ ok(baseSecoes >= 0 && ovSecoes > baseSecoes, '⚠️ painel: .secoes minmax(0,1f
 ok(baseLabel >= 0 && ovLabel > baseLabel, '⚠️ painel: .filtros label quebra linha no celular (vem DEPOIS do nowrap base)');
 // b789: era o numero EXATO (4631 / b542) — quebrava em toda entrega que mexe no arquivo, sem nada estar errado (a licao
 // de 29/08, anotada no leitor-etiqueta.test.js). O que importa e nao ter voltado pra antes do conserto do celular.
-for (const [arq, re, minimo] of [['public/index.html', /js\/colar-imagem\.js\?v=(\d+)/, 4631], ['amb-devolucoes/public-AMB/index-AMB.html', /js-AMB\/colar-imagem\.js\?v=b(\d+)/, 542]]) {
-  const v = Number((fs.readFileSync(path.join(R, arq), 'utf8').match(re) || [])[1]) || 0;
-  ok(v >= minimo, '  ' + arq + ': ?v= bumpado (celular pega o arquivo novo) — ' + v + ' >= ' + minimo);
+// 11/12: o ?v= e AUTOMATICO — no fonte e `auto`, e quem serve a pagina poe a marca do arquivo (test/versao-automatica-servida)
+for (const [arq, tag] of [['public/index.html', '<script src="js/colar-imagem.js?v=auto"></script>'], ['amb-devolucoes/public-AMB/index-AMB.html', '<script src="js-AMB/colar-imagem.js?v=auto"></script>']]) {
+  ok(fs.readFileSync(path.join(R, arq), 'utf8').includes(tag), '  ' + arq + ': colar-imagem.js com ?v= automatico (celular pega o arquivo novo)');
 }
 console.log('');
 console.log(falhas === 0 ? '=== TODOS OS CASOS PASSARAM' : '=== ' + falhas + ' FALHA(S)');

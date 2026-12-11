@@ -667,7 +667,10 @@ const registrarCicloDefeitos = require('../lib/defeitos-ciclo');
 // candidato ja desistido ainda batia no Bling depois de esperar numa pausa
 // de 429. Ver bling-AMB.js, nf-nomes-AMB.js e identificar-AMB.js.
 // 29/10: sem o 'AMB' na frente — a mesma peca serve Girassol, AMB e as proximas; a empresa vai no campo `empresa`
-const VERSAO = 'Devolucoes b824';
+// 11/12: VERSAO AUTOMATICA (lib/versao-automatica, o padrao do Mover-Pedidos) — nenhum PR sobe numero. E a hora do arquivo
+// mais novo da fabrica (amb-devolucoes/*.js, lib-AMB/*.js e lib/*.js) em Brasilia — no Render, a do deploy. Uma vez, no boot.
+const VERSAO = 'Devolucoes versão ' + require('../lib/versao-automatica').criar({ raiz: path.join(__dirname, '..'),
+  pastas: [['amb-devolucoes', /\.js$/], ['amb-devolucoes/lib-AMB', /\.js$/], ['lib', /\.js$/]] }).texto;
 const SUBIU_EM = new Date().toISOString();
 
 const router = express.Router();
@@ -855,16 +858,17 @@ require('./lib-AMB/diagnostico-AMB')(router, { cfg, BASE, bling, ml, mlReturns, 
 // confundiam na pasta de Downloads. Como o nome nao e index, o
 // express.static nao serve sozinho na raiz — por isso a rota
 // explicita abaixo.
-router.get('/', (req, res) => {
+// 11/12: /index-AMB.html tambem (o static abaixo entregava o arquivo cru, com o ?v= sem carimbo e sem o nome/tema da empresa)
+router.get(['/', '/index-AMB.html'], (req, res) => {
   res.set('Cache-Control', 'no-cache, must-revalidate');
-  res.type('html').send(INDEX_AMB_HTML);
+  res.type('html').send(INDEX_AMB_CARIMBADO);
 });
 
 // b773 (V-02, regra do dono 20/11: "a tela de admin, so admin entra; estoquista nao tem que ter acesso ao ADMIN do
 // Devolucoes"): a GOOD ja servia /painel-novo.html com requerAdmin; a fabrica deixava o estoquista abrir o painel.
 router.get('/painel', auth.requerAdmin, (req, res) => {
   res.set('Cache-Control', 'no-cache, must-revalidate');   // b19: tela nunca presa
-  res.type('html').send(PAINEL_AMB_HTML);
+  res.type('html').send(PAINEL_AMB_CARIMBADO);
 });
 
 // ── seg2 - MESMO FURO NA AMB, POR OUTRO CAMINHO ──────────────────────
@@ -912,6 +916,30 @@ const JS_COMPARTILHADOS = [
   'busca.js',   // b516: tela de bipe UNICA (era copia por empresa)
   'senha-olho.js',   // b817: o olho da senha no login (nasceu unico — public/js/senha-olho.js)
 ];
+
+// 11/12 - VERSAO AUTOMATICA DO FRONT (lib/versao-html): o HTML do repositorio leva `?v=auto`, e cada <script>/<link>
+// sai com a MARCA do proprio arquivo — muda quando aquele arquivo muda, e so ele. Carimbado UMA vez, aqui no boot (o
+// arquivo que falta derruba a montagem desta empresa — melhor que ?v= de nada). Fica DEPOIS da lista de compartilhados
+// porque `arquivoDaUrlFabrica` segue a mesma ordem das rotas desta empresa: o middleware dos compartilhados (pasta da
+// GOOD), o lancar-defeito e o base-amb (rotas proprias), o static de public-AMB, e o relatorios.js (rota de admin, mais
+// abaixo). O teste versao-automatica-servida confere, pagina por pagina, que o ?v= e a marca do arquivo que o endereco
+// realmente entrega.
+const VERSAO_HTML = require('../lib/versao-html');
+const RAIZ_REPO = path.join(__dirname, '..');
+function arquivoDaUrlFabrica(u) {
+  const m = /^\/js-AMB\/([^/]+)$/.exec(u);
+  if (m && JS_COMPARTILHADOS.indexOf(m[1]) !== -1 && fs.existsSync(path.join(RAIZ_REPO, 'public', 'js', m[1]))) return 'public/js/' + m[1];
+  if (u === '/js-AMB/lancar-defeito.js') return 'public/js/lancar-defeito.js';
+  if (u === '/js-AMB/base-amb.js') return 'amb-devolucoes/public-AMB/js-AMB/base-amb.js';
+  if (fs.existsSync(path.join(__dirname, 'public-AMB', u))) return 'amb-devolucoes/public-AMB' + u;
+  if (u === '/admin/relatorios.js') return 'public/admin/relatorios.js';
+  return null;
+}
+function carimbarPaginaFabrica(html, pagina, url) {
+  return VERSAO_HTML.carimbar(html, { raiz: RAIZ_REPO, pagina, arquivoDe: (ref) => arquivoDaUrlFabrica(VERSAO_HTML.caminhoNaUrl(ref, url)) });
+}
+const INDEX_AMB_CARIMBADO = carimbarPaginaFabrica(INDEX_AMB_HTML, 'index-AMB.html', '/');
+const PAINEL_AMB_CARIMBADO = carimbarPaginaFabrica(PAINEL_AMB_HTML, 'painel-AMB.html', '/painel');
 
 router.use('/js-AMB', (req, res, next) => {
   const nome = String(req.path || '').replace(/^\//, '');
@@ -972,7 +1000,7 @@ router.get('/js-AMB/base-amb.js', (req, res) => {
 // certo, e nao o arquivo cru (que o static abaixo serviria sem template).
 router.get('/painel-AMB.html', (req, res) => {
   res.set('Cache-Control', 'no-cache, must-revalidate');   // mesma licao do b19
-  res.type('html').send(PAINEL_AMB_HTML);
+  res.type('html').send(PAINEL_AMB_CARIMBADO);
 });
 
 // ⚠️ b447 - painel2 e defeitos TAMBEM ganham o tema. Eles iam pelo
@@ -981,12 +1009,12 @@ router.get('/painel-AMB.html', (req, res) => {
 // rota que a entrega, nao so nas que ja tinham substituicao.
 // b800 (V-17, ensaio de CNPJ novo): MESMO FURO do index e do painel, na 3a tela — o titulo da aba dizia "AMBTotal"
 // pra Girassol e pra qualquer empresa nova.
-const DEFEITOS_AMB_HTML = comTema(fs.readFileSync(
+const DEFEITOS_AMB_HTML = carimbarPaginaFabrica(comTema(fs.readFileSync(
   path.join(__dirname, 'public-AMB', 'defeitos-AMB.html'), 'utf8'
 ).replace(
   '<title>AMBTotal - Estoque de defeitos</title>',
   `<title>${NOME_EMPRESA} - Estoque de defeitos</title>`
-));
+)), 'defeitos-AMB.html', '/defeitos-AMB.html');   // 11/12: versao automatica (acima)
 // b532 - UNIFICACAO DO PAINEL, passo 1 (dono, 04/10: "so usa o triagem e o painel admin"): o painel2 era uma copia
 // mais antiga do painel-AMB (nenhuma funcao so dele, 19 a menos), que nenhuma tela linkava — cada ajuste de tela
 // era feito nele tambem a toa. Aposentado: quem tiver o endereco salvo cai no painel de verdade.
@@ -2246,8 +2274,8 @@ registrarRotasRelatorios(router, {
 // da propria pagina). Mesma protecao da GOOD: a pagina exige admin.
 // b652 (Codex #522) - o "Voltar ao Admin" da pagina e ../admin.html (redirect so
 // existe na raiz da GOOD): sob o prefixo da empresa aponta pro /painel dela.
-const RELATORIOS_HTML_EMPRESA = fs.readFileSync(path.join(__dirname, '..', 'public', 'admin', 'relatorios.html'), 'utf8')
-  .replace('href="../admin.html"', 'href="../painel"');
+const RELATORIOS_HTML_EMPRESA = carimbarPaginaFabrica(fs.readFileSync(path.join(__dirname, '..', 'public', 'admin', 'relatorios.html'), 'utf8')
+  .replace('href="../admin.html"', 'href="../painel"'), 'admin/relatorios.html', '/admin/relatorios.html');   // 11/12: versao automatica
 router.get('/admin/relatorios.html', auth.requerAdmin, (req, res) => {
   res.type('html').send(RELATORIOS_HTML_EMPRESA);
 });

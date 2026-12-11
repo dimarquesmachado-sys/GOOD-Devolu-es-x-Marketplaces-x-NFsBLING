@@ -101,10 +101,9 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
   }
 
   // os dois HTML pedem o busca.js novo — a GOOD numera o ?v= do busca.js sem o "b" (convencao antiga dela, 4790+)
-  const mG = fs.readFileSync(path.join(RAIZ, 'public', 'index.html'), 'utf8').match(/js\/busca\.js\?v=(\d+)/);
-  ok(mG && Number(mG[1]) >= 4790, `  public/index.html: js/busca.js?v=${mG ? mG[1] : '?'} (>= 4790)`);
-  const mA = fs.readFileSync(path.join(RAIZ, 'amb-devolucoes', 'public-AMB', 'index-AMB.html'), 'utf8').match(/busca\.js\?v=b(\d+)/);
-  ok(mA && Number(mA[1]) >= 717, `  index-AMB.html: js-AMB/busca.js?v=b${mA ? mA[1] : '?'} (>= b717)`);
+  // 11/12: o ?v= e AUTOMATICO — no fonte e `auto`, e quem serve a pagina poe a marca do arquivo (test/versao-automatica-servida)
+  ok(fs.readFileSync(path.join(RAIZ, 'public', 'index.html'), 'utf8').includes('<script src="js/busca.js?v=auto"></script>'), '  public/index.html: js/busca.js com ?v= automatico');
+  ok(fs.readFileSync(path.join(RAIZ, 'amb-devolucoes', 'public-AMB', 'index-AMB.html'), 'utf8').includes('<script src="js-AMB/busca.js?v=auto"></script>'), '  index-AMB.html: js-AMB/busca.js com ?v= automatico');
 
   console.log('');
   console.log(falhas === 0 ? '=== TODOS OS CASOS PASSARAM' : '=== ' + falhas + ' FALHA(S)');

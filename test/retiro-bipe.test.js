@@ -20,9 +20,9 @@ for (const a of ['public/js/busca.js', 'public/js/busca.js']) {
   ok(/'\/api\/espreita\/retiro(\?codigo=)?'/.test(s) && /window\.APP_BASE/.test(s), '  ' + a + ': chama a rota da propria empresa (b780: com o codigo bipado)');
 }
 // b590: versao MINIMA (cada mudanca no busca.js sobe o ?v=; travar o numero exato quebrava este teste a cada bump)
-const _vG = Number((rd('public/index.html').match(/js\/busca\.js\?v=(\d+)/) || [])[1]) || 0;
-const _vA = Number((rd('amb-devolucoes/public-AMB/index-AMB.html').match(/js-AMB\/busca\.js\?v=b(\d+)/) || [])[1]) || 0;
-ok(_vG >= 4784 && _vA >= 524, '  ?v= bumpado nas duas telas (sem cache velho)');
+// 11/12: o ?v= e AUTOMATICO — no fonte e `auto`, e quem serve a pagina poe a marca do arquivo (test/versao-automatica-servida)
+ok(rd('public/index.html').includes('<script src="js/busca.js?v=auto"></script>') && rd('amb-devolucoes/public-AMB/index-AMB.html').includes('<script src="js-AMB/busca.js?v=auto"></script>'),
+  '  as duas telas carregam o busca.js com ?v= (automatico: sem cache velho)');
 console.log('');
 console.log(falhas === 0 ? '=== TODOS OS CASOS PASSARAM' : '=== ' + falhas + ' FALHA(S)');
 process.exit(falhas ? 1 : 0);

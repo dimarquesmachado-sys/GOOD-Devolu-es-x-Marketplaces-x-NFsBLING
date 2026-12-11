@@ -137,9 +137,9 @@ for (const [arq, nome] of [['server.js', 'GOOD'], ['amb-devolucoes/lib-AMB/ident
 console.log('\n── 5. a tela nova chega no navegador (as 3 empresas carregam os mesmos dois arquivos)');
 {
   const good = ler('public/index.html'), fab = ler('amb-devolucoes/public-AMB/index-AMB.html');
-  const n = (re, s) => Number((s.match(re) || [])[1]) || 0;
-  ok(n(/js\/busca\.js\?v=(\d+)/, good) >= 4798 && n(/js\/colar-imagem\.js\?v=(\d+)/, good) >= 4798, '⚠️ GOOD: ?v= do busca.js e do colar-imagem.js bumpados (o navegador pega os arquivos novos; os dois mudaram no b796 e o busca.js de novo no b798)');
-  ok(n(/js-AMB\/busca\.js\?v=b(\d+)/, fab) >= 798 && n(/js-AMB\/colar-imagem\.js\?v=b(\d+)/, fab) >= 796, '⚠️ fabrica: idem');
+  // 11/12: o ?v= e AUTOMATICO — no fonte e `auto`, e quem serve a pagina poe a marca do arquivo (test/versao-automatica-servida)
+  ok(good.includes('<script src="js/busca.js?v=auto"></script>') && good.includes('<script src="js/colar-imagem.js?v=auto"></script>'), '⚠️ GOOD: busca.js e colar-imagem.js com ?v= (o navegador pega os arquivos novos)');
+  ok(fab.includes('<script src="js-AMB/busca.js?v=auto"></script>') && fab.includes('<script src="js-AMB/colar-imagem.js?v=auto"></script>'), '⚠️ fabrica: idem');
   for (const [nome, html] of [['GOOD', good], ['fabrica', fab]]) {
     const cola = entreMarcadores(html, 'id="modalColaBipe"', 'SHOPEE</div>');
     ok(/SEM nome de cliente/.test(cola) && /Ref\. ID/.test(cola) && /pacote MELI/.test(cola), '  ' + nome + ': a colinha "O que bipar" explica o pacote MELI e o Ref. ID');

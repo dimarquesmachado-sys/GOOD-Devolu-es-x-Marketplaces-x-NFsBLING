@@ -177,7 +177,7 @@ ok(/if \(\/\^https:\\\/\\\/\/\.test\(String\(url \|\| ''\)\)\) window\.open\(url
 }
 for (const arq of ['amb-devolucoes/public-AMB/index-AMB.html', 'amb-devolucoes/public-AMB/painel-AMB.html', 'public/index.html', 'lib/painel-unico.js']) {
   const t = arq.endsWith('painel-AMB.html') ? require('./_fonte-painel').fonteCrua() : fs.readFileSync(path.join(RAIZ, arq), 'utf8');
-  ok(/defeitos-ficha\.js\?v=b(70[6-9]|7[1-9]\d|[89]\d\d)/.test(t), `  ${arq}: ?v= da ficha subiu (celular recarrega o JS)`);
+  ok(/defeitos-ficha\.js\?v=auto"/.test(t), `  ${arq}: ?v= da ficha automatico (celular recarrega o JS quando ela muda) — 11/12`);
 }
 
 console.log('');

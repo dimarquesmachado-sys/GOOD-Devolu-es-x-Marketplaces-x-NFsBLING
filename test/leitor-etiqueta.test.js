@@ -131,10 +131,11 @@ DESTINATARIO NOME DE TESTE REMETENTE AMBTOTAL`;
   // o numero muda a cada entrega, entao o teste checa so que SAIU do
   // valor velho — travar num numero fixo faz este teste quebrar em toda
   // mudanca de front, sem nada estar errado (aconteceu em 29/08).
-  ok(/colar-imagem\.js\?v=b(?!129)\w+/.test(HTML_AMB),
-     '  cache-buster da AMB saiu do b129 antigo');
-  ok(/colar-imagem\.js\?v=4[5-9]\d\d/.test(HTML_GOOD),
-     '  e o da GOOD acompanha a versao do servidor');
+  // 11/12: o ?v= e AUTOMATICO — no fonte e `auto`, e quem serve a pagina poe a marca do arquivo (test/versao-automatica-servida)
+  ok(/colar-imagem\.js\?v=auto"/.test(HTML_AMB),
+     '  cache-buster da AMB: automatico (a marca do arquivo)');
+  ok(/colar-imagem\.js\?v=auto"/.test(HTML_GOOD),
+     '  e o da GOOD tambem');
 }
 
 // ── v5.3: o TETO do canvas precisa REDUZIR, nao so deixar de ampliar

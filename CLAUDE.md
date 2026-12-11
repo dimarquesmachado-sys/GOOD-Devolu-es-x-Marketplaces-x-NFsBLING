@@ -8,6 +8,19 @@
 > fechado, o que falta e, principalmente, **como medir** em vez de confiar na
 > página. Os checklists mais antigos têm trechos que já não descrevem o código.
 
+> **Versão AUTOMÁTICA — NÃO suba número de versão em PR nenhum** (11/12/2026, o padrão do
+> Mover-Pedidos). Nenhum PR mexe em versão, então dois PRs abertos não brigam mais pela
+> mesma linha.
+> - **Servidor:** a versão é calculada no boot por `lib/versao-automatica.js`: a hora do
+>   arquivo mais novo, em Brasília (no Render, a do deploy). A GOOD mostra no `/health` a
+>   `version: 'versão dd/mm hh:mm'`; a fábrica mostra `VERSAO = 'Devolucoes versão dd/mm hh:mm'`.
+> - **Front:** no HTML, todo `<script>`/`<link>` leva `?v=auto`. Quem serve a página troca
+>   pela marca do próprio arquivo (`lib/versao-html.js`): o `?v=` só muda quando aquele
+>   arquivo muda.
+> - **Página nova com `?v=`:** precisa sair carimbada pela rota dela. O
+>   `test/versao-automatica-servida.test.js` acusa a que sair crua.
+> - **Arquivo que a página pede e não existe:** derruba o boot.
+
 Este arquivo é a memória operacional do projeto. Leia-o **antes de editar qualquer
 arquivo**, inclusive em pedidos aparentemente pequenos. O objetivo principal é fazer
 ajustes pequenos, corretos e fáceis de revisar — sem transformar uma correção pontual

@@ -23,8 +23,9 @@ for (const arq of ['amb-devolucoes/public-AMB/js-AMB/defeitos-ficha.js', 'amb-de
 // b706: ancorava no literal `b623` e quebrou no bump seguinte (CLAUDE.md §6: nunca ancore em valor que o conserto vai
 // mudar). Agora exige um ?v= igual ou posterior ao b623 — o do dia em que a ficha virou unica.
 for (const arq of ['amb-devolucoes/public-AMB/index-AMB.html', 'amb-devolucoes/public-AMB/painel-AMB.html', 'public/index.html', 'lib/painel-unico.js']) {
-  const m = fs.readFileSync(path.join(R, arq), 'utf8').match(/defeitos-ficha\.js\?v=b(\d+)/);
-  ok(m && Number(m[1]) >= 623, '  ' + arq + ': ?v= novo (b' + (m ? m[1] : '?') + ' >= b623)');
+  // 11/12: o ?v= e AUTOMATICO — no fonte e `auto`, e quem serve a pagina poe a marca do arquivo (test/versao-automatica-servida)
+  const m = fs.readFileSync(path.join(R, arq), 'utf8').match(/defeitos-ficha\.js\?v=(\w+)/);
+  ok(m && m[1] === 'auto', '  ' + arq + ': carrega a ficha com ?v= (automatico) — ?v=' + (m ? m[1] : '?'));
 }
 console.log('');
 console.log(falhas === 0 ? '=== TODOS OS CASOS PASSARAM' : '=== ' + falhas + ' FALHA(S)');
