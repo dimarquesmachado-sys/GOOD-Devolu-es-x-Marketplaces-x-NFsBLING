@@ -179,7 +179,8 @@ const achou = (sku, gtin) => ({ ok: true, encontrado: true, sku, produto: { id: 
 
   // as 3 empresas usam este arquivo, com o ?v= novo
   const goodHtml = fs.readFileSync(path.join(RAIZ, 'public', 'index.html'), 'utf8'), ambHtml = fs.readFileSync(path.join(RAIZ, 'amb-devolucoes', 'public-AMB', 'index-AMB.html'), 'utf8');
-  ok(goodHtml.includes('<script src="js/bipagem.js?v=b819"></script>') && ambHtml.includes('<script src="js-AMB/bipagem.js?v=b819"></script>'), '  o ?v= da bipagem na GOOD e na fabrica (AMB e Girassol)');
+  // 11/12: o ?v= e AUTOMATICO — no fonte e `auto`, e quem serve a pagina poe a marca do arquivo (test/versao-automatica-servida)
+  ok(goodHtml.includes('<script src="js/bipagem.js?v=auto"></script>') && ambHtml.includes('<script src="js-AMB/bipagem.js?v=auto"></script>'), '  o ?v= da bipagem na GOOD e na fabrica (AMB e Girassol)');
   ok(/'bipagem\.js'/.test(fs.readFileSync(path.join(RAIZ, 'amb-devolucoes', 'app-AMB.js'), 'utf8')), '  a fabrica entrega a bipagem da GOOD (JS_COMPARTILHADOS)');
 
   console.log('');

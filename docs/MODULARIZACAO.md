@@ -116,7 +116,7 @@ miolo de login/sessão (1514–1570), as páginas `/`, `/conectar`, `/status` (7
 ## Fatias do painel (depois da 0), da mais isolada pra menos
 
 Cada uma: mover as funções **sem editar** para `js-AMB/painel-<tema>.js`, carregar
-com `<script src="js-AMB/painel-<tema>.js?v=bNNN">` **antes** do script principal,
+com `<script src="js-AMB/painel-<tema>.js?v=auto">` **antes** do script principal (11/12: o `?v=` é automático — o servidor põe a marca do arquivo),
 conferir linhas antes → depois (o HTML encolhe exatamente o que o arquivo novo
 ganha), bateria + boot.
 
@@ -200,7 +200,7 @@ Meta: `app-AMB.js` abaixo de 2.500 linhas.
   (`tela-unica-contrato-api`, `front-chama-a-empresa-certa`, `duas-empresas-juntas`).
 - **Linhas antes → depois** no corpo do PR. Encolheu mais do que o arquivo novo
   cresceu = perdeu código.
-- `node verifica.js` antes de todo push; `?v=` novo em todo JS do front que mudar.
+- `node verifica.js` antes de todo push. O `?v=` é automático desde 11/12 (`?v=auto` no HTML; ninguém sobe número).
 - Fora do horário do galpão não é exigência aqui (não gasta cota), mas **não mergear
   fatia do painel no meio de uma emissão de NF em lote** — o painel é servido sem
   cache e a tela recarregada pega a versão nova.

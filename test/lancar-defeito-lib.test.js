@@ -87,7 +87,7 @@ const src = fs.readFileSync(MOD, 'utf8');
     fs.readFileSync(path.join(RAIZ, 'amb-devolucoes', 'public-AMB', 'painel-AMB.html'), 'utf8'));
   for (const tela of ['index.html', 'painel-devolucoes.html']) {
     const h = tela === 'painel-devolucoes.html' ? painelGood : fs.readFileSync(path.join(RAIZ, 'public', tela), 'utf8');
-    ok(/<script src="\/?js\/lancar-defeito\.js\?v=\d+"><\/script>/.test(h),
+    ok(/<script src="\/?js\/lancar-defeito\.js\?v=auto"><\/script>/.test(h),   // 11/12: ?v= automatico
        tela + ': carrega o modulo');
     ok(/LancarDefeito\.instalar\(/.test(h), '  e chama `instalar()`');
   }

@@ -39,7 +39,8 @@ async function checarSessao() {
       fetch('/health').then(r => r.json()).then(d => {
         const span = document.getElementById('serverVersion');
         // b744 - so o NUMERO e o build na tela do estoquista; a descricao inteira do build fica no title (hover)
-        if (span) { span.textContent = `server v${versaoCurta(d.version)}`; span.title = String(d.version || ''); }
+        // 11/12 - versao automatica: o /health diz "versão 11/12 14:05" — sem o "v" na frente (sairia "vversão")
+        if (span) { span.textContent = `server ${versaoCurta(d.version)}`; span.title = String(d.version || ''); }
       }).catch(() => {});
       return true;
     }

@@ -16,6 +16,7 @@ require('./_fonte-fabrica');   // docs/MODULARIZACAO.md: le a fabrica (app-AMB.j
 // Roda com: node test/painel-fonte-unica.test.js
 
 const fonte = require('./_fonte-painel');
+const { entreMarcadores } = require('./_recorte');
 const fs = require('fs');
 const path = require('path');
 
@@ -122,7 +123,8 @@ ok(/app\.get\(\/\^\\\/js-AMB\\\/\(painel-\[a-z0-9-\]\+\\\.js\)\$\/,/.test(srv), 
 const rxRota = /^\/js-AMB\/(painel-[a-z0-9-]+\.js)$/;
 ok(rxRota.test('/js-AMB/painel-bridge.js') && !rxRota.test('/js-AMB/painel-../server.js') && !rxRota.test('/js-AMB/outro.js') && !rxRota.test('/js-AMB/painel-x.js/..'),
    '  a expressao aceita so o nome do modulo — nada de caminho');
-ok(/no-cache, must-revalidate/.test(srv.slice(srv.indexOf('painel-[a-z0-9-]'), srv.indexOf('painel-[a-z0-9-]') + 600)), '  servido sem cache');
+// 11/12: por MARCADORES (a janela fixa a partir do 1o 'painel-[a-z0-9-]' pegava o resolvedor da versao automatica)
+ok(/no-cache, must-revalidate/.test(entreMarcadores(srv, "app.get(/^\\/js-AMB\\/(painel-[a-z0-9-]+\\.js)$/,", "app.get('/js-AMB/base-amb.js'")), '  servido sem cache');
 const app = ler('amb-devolucoes/app-AMB.js');
 ok(/router\.use\(express\.static\(path\.join\(__dirname, 'public-AMB'\)/.test(app), '  instancias: o estatico da fabrica serve public-AMB (js-AMB incluso)');
 
@@ -130,7 +132,7 @@ ok(/router\.use\(express\.static\(path\.join\(__dirname, 'public-AMB'\)/.test(ap
 const { montarPainelUnicoGood } = require('../lib/painel-unico');
 const good = montarPainelUnicoGood(HTML);
 ok(/<script src="js-AMB\/painel-bridge\.js\?v=b700"><\/script>/.test(good), '⚠️ montarPainelUnicoGood nao mexe na tag do modulo (a GOOD pede /js-AMB/painel-bridge.js)');
-ok(/src="\/js-AMB\/base-amb\.js\?v=good537"/.test(good), '  e segue trocando so o base-amb');
+ok(/src="\/js-AMB\/base-amb\.js\?v=auto"/.test(good), '  e segue trocando so o base-amb (11/12: ?v= automatico, o server.js carimba)');
 
 // ── 5. o verifica.js compila o painel com os modulos ──
 ok(/require\('\.\/test\/_fonte-painel'\)/.test(ler('verifica.js')), '⚠️ verifica.js carrega o helper (o passo 2 compila o JS do painel com os modulos embutidos)');

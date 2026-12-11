@@ -16,7 +16,7 @@
 //  Empresa nova pluga passando o prefixo — sem copiar arquivo.
 //
 //  COMO USAR, em qualquer tela:
-//    <script src="js/lancar-defeito.js?v=N"></script>
+//    <script src="js/lancar-defeito.js?v=auto"></script>
 //    <script>LancarDefeito.instalar({ prefixo: '' });       // GOOD
 //            LancarDefeito.instalar({ prefixo: '/amb' });   // AMB
 //    </script>

@@ -84,8 +84,9 @@ ok(/const entrada = registrarFotoPendente\(window\.fotosUploadadas, blob\);/.tes
 ok(!/fotosUploadadas\[idx\]/.test(SRC) && !/const idx = window\.fotosUploadadas\.length/.test(SRC), '⚠️ nenhuma escrita por indice sobrou no camera.js');
 ok(/if \(estado !== 'descartado'\) atualizarCameraUI\(\);/.test(tirar), '  resposta descartada nao redesenha o fluxo atual');
 for (const arq of ['public/index.html', 'amb-devolucoes/public-AMB/index-AMB.html']) {
-  const m = fs.readFileSync(path.join(RAIZ, arq), 'utf8').match(/camera\.js\?v=b(\d+)/);
-  ok(m && Number(m[1]) >= 716, `  ${arq}: camera.js?v=b${m ? m[1] : '?'} (>= b716)`);
+  // 11/12: o ?v= e AUTOMATICO — no fonte e `auto`, e quem serve a pagina poe a marca do arquivo (test/versao-automatica-servida)
+  const m = fs.readFileSync(path.join(RAIZ, arq), 'utf8').match(/camera\.js\?v=(\w+)/);
+  ok(m && m[1] === 'auto', `  ${arq}: camera.js com ?v= automatico (?v=${m ? m[1] : '?'})`);
 }
 
 console.log('');

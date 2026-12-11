@@ -22,9 +22,10 @@ for (const [p, nome] of [[['public', 'js', 'busca.js'], 'GOOD'], [['public', 'js
 }
 // e os HTMLs da AMB carregam o busca.js com ?v= novo (mexeu no .js = bump)
 const html = fs.readFileSync(path.join(__dirname, '..', 'amb-devolucoes', 'public-AMB', 'index-AMB.html'), 'utf8');
-ok((Number(((html.match(/js-AMB\/busca\.js\?v=b(\d+)/) || [])[1]) || 0) >= 524), '  index-AMB.html carrega js-AMB/busca.js?v=b524 (bump — senao o galpao testa o front velho do cache)');
+// 11/12: o ?v= e AUTOMATICO — no fonte e `auto`, e quem serve a pagina poe a marca do arquivo (test/versao-automatica-servida)
+ok(html.includes('<script src="js-AMB/busca.js?v=auto"></script>'), '  index-AMB.html carrega js-AMB/busca.js com ?v= automatico (senao o galpao testa o front velho do cache)');
 const htmlG = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-ok((Number(((htmlG.match(/js\/busca\.js\?v=(\d+)/) || [])[1]) || 0) >= 4784), '  index.html (GOOD) carrega js/busca.js?v=4784');
+ok(htmlG.includes('<script src="js/busca.js?v=auto"></script>'), '  index.html (GOOD) carrega js/busca.js com ?v= automatico');
 
 console.log('');
 console.log(falhas === 0 ? '=== TODOS OS CASOS PASSARAM' : '=== ' + falhas + ' FALHA(S)');

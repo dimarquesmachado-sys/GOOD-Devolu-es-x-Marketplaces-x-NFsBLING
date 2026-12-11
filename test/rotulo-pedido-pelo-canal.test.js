@@ -67,11 +67,12 @@ ok(/if \(order\.id \|\| order\.status \|\| payment\.status\) \{/.test(semCom), '
 ok(!/<div class="label">Nickname<\/div><div class="valor">\$\{escapeHtml\(buyerNick\)\}<\/div><\/div>`;\n/.test(semCom.replace(/if \(buyerNick !== '-'\) html \+= `[^\n]*\n/, '')),
    '  nenhuma linha dessas sobrou incondicional');
 // ?v= bumpado nas duas telas (a GOOD numera 47xx; a AMB/Girassol b5xx+)
-ok(Number((fs.readFileSync(path.join(RAIZ, 'public', 'index.html'), 'utf8').match(/js\/busca\.js\?v=(\d+)/) || [])[1]) >= 4789, '  index.html (GOOD): ?v= do busca.js bumpado (>= 4789)');
+// 11/12: o ?v= e AUTOMATICO — no fonte e `auto`, e quem serve a pagina poe a marca do arquivo (test/versao-automatica-servida)
+ok(fs.readFileSync(path.join(RAIZ, 'public', 'index.html'), 'utf8').includes('<script src="js/busca.js?v=auto"></script>'), '  index.html (GOOD): ?v= do busca.js automatico');
 // b717: ancorava em `b67\d` e quebrou no bump seguinte (CLAUDE.md §6) — agora "igual ou posterior ao b669"
 {
-  const mV = fs.readFileSync(path.join(RAIZ, 'amb-devolucoes', 'public-AMB', 'index-AMB.html'), 'utf8').match(/js-AMB\/busca\.js\?v=b(\d+)/);
-  ok(mV && Number(mV[1]) >= 669, '  index-AMB.html: ?v= do busca.js bumpado (b' + (mV ? mV[1] : '?') + ' >= b669)');
+  const mV = fs.readFileSync(path.join(RAIZ, 'amb-devolucoes', 'public-AMB', 'index-AMB.html'), 'utf8').match(/js-AMB\/busca\.js\?v=(\w+)/);
+  ok(mV && mV[1] === 'auto', '  index-AMB.html: ?v= do busca.js automatico (?v=' + (mV ? mV[1] : '?') + ')');
 }
 
 console.log('');

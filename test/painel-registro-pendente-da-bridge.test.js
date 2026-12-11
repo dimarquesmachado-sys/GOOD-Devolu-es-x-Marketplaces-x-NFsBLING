@@ -96,8 +96,9 @@ const FALHAS = [
   }
   const PAINEL = require('./_fonte-painel').fonteCrua();
   for (const m of ['painel-bridge', 'painel-gerar-nf']) {
-    const v = PAINEL.match(new RegExp(m + '\\.js\\?v=b(\\d+)'));
-    ok(v && Number(v[1]) >= 719, `  ${m}.js?v=b${v ? v[1] : '?'} (>= b719)`);
+    // 11/12: o ?v= e AUTOMATICO — no fonte e `auto`, e quem serve a pagina poe a marca do arquivo (test/versao-automatica-servida)
+    const v = PAINEL.match(new RegExp(m + '\\.js\\?v=(\\w+)'));
+    ok(v && v[1] === 'auto', `  ${m}.js com ?v= automatico (?v=${v ? v[1] : '?'})`);
   }
   // b753 (H-10): a copia congelada saiu do repo — se voltar, alguem vai auditar codigo morto de novo (foi o que o Codex fez em 15/11)
   ok(!fs.existsSync(path.join(RAIZ, 'extensao-bridge')), '⚠️ H-10: a extensao-bridge/ congelada NAO esta mais no repo (a extensao viva e a Toolbox do Mover-Pedidos)');

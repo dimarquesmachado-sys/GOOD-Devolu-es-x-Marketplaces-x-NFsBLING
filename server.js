@@ -466,6 +466,36 @@ function exigirAdminNoHtmlAdministrativo(req, res, next) {
 }
 app.use(exigirAdminNoHtmlAdministrativo);
 
+// 11/12 - VERSAO AUTOMATICA DO FRONT (lib/versao-html): o HTML do repositorio leva `?v=auto` e cada <script>/<link> sai
+// com a MARCA do proprio arquivo — muda quando aquele arquivo muda, e so ele (ninguem sobe numero em PR). As paginas com
+// ?v= saem por estas rotas, ANTES do static (que as entregaria cruas), com o mesmo no-cache do HTML; o freio de admin
+// acima continua valendo pra /admin/. Arquivo que a pagina pede e nao existe: o boot cai (melhor que ?v= de nada).
+// `arquivoDaUrlGood`: o arquivo que a GOOD entrega em cada endereco — a mesma ordem das rotas: primeiro o static de
+// public/, depois as rotas que servem da pasta da fabrica (/js/defeitos-ficha.js, /js-AMB/base-amb.js e
+// /js-AMB/painel-*.js, mais abaixo). O teste versao-automatica-servida confere, pagina por pagina, que o ?v= e a marca
+// do arquivo que o endereco realmente entrega.
+const VERSAO_HTML = require('./lib/versao-html');
+function arquivoDaUrlGood(u) {
+  if (require('fs').existsSync(path.join(__dirname, 'public', u))) return 'public' + u;
+  if (u === '/js/defeitos-ficha.js' || u === '/js-AMB/base-amb.js' || /^\/js-AMB\/painel-[a-z0-9-]+\.js$/.test(u)) {
+    return 'amb-devolucoes/public-AMB/js-AMB/' + path.basename(u);
+  }
+  return null;
+}
+function carimbarPaginaGood(html, pagina, url) {
+  return VERSAO_HTML.carimbar(html, { raiz: __dirname, pagina, arquivoDe: (ref) => arquivoDaUrlGood(VERSAO_HTML.caminhoNaUrl(ref, url)) });
+}
+const INDEX_GOOD_HTML = carimbarPaginaGood(require('fs').readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8'), 'public/index.html', '/');
+const RELATORIOS_GOOD_HTML = carimbarPaginaGood(require('fs').readFileSync(path.join(__dirname, 'public', 'admin', 'relatorios.html'), 'utf8'), 'public/admin/relatorios.html', '/admin/relatorios.html');
+app.get(['/', '/index.html'], (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.type('html').send(INDEX_GOOD_HTML);
+});
+app.get('/admin/relatorios.html', (req, res) => {   // o freio de admin (exigirAdminNoHtmlAdministrativo) ja passou
+  res.set('Cache-Control', 'no-cache');
+  res.type('html').send(RELATORIOS_GOOD_HTML);
+});
+
 app.use(express.static(path.join(__dirname, 'public'), {
   // v3.64 - HTML sempre revalida (celular segurava js velho em cache; agora
   // o HTML fresco traz os ?v= novos e os scripts recarregam sozinhos).
@@ -512,6 +542,10 @@ const HASH_SERVER = (() => {
   try { return crypto.createHash('sha1').update(require('fs').readFileSync(__filename)).digest('hex').slice(0, 12); }
   catch (e) { return 'n/d'; }
 })();
+// 11/12 - VERSAO AUTOMATICA (lib/versao-automatica, o padrao do Mover-Pedidos): nenhum PR sobe numero. A `version` do
+// /health e a hora do arquivo mais novo do servidor (server.js + lib/*.js) em Brasilia — no Render, a do deploy.
+// Calculada uma vez, no boot.
+const VERSAO_GOOD = require('./lib/versao-automatica').criar({ raiz: __dirname, pastas: [['lib', /\.js$/]], arquivos: ['server.js'] });
 // b254 - diagnostico das pecas de coordenacao, sem quebrar o /health se
 // um modulo faltar (o health tem que responder mesmo com peca fora).
 function tokenLeitorDiag() {
@@ -627,7 +661,7 @@ app.get('/health', (req, res) => {
       // era checado ANTES de entrar na fila da empresa, nao antes de sair —
       // um candidato "desistido" ainda batia no Bling depois de esperar
       // numa pausa de 429. Este arquivo so acompanha o numero do build.
-      version: '9.126.338 (b824: V-36 login: o foco automatico nao tira a senha que ja esta em uso)',   // b744: SEM encadear os builds anteriores — a historia e do git, nao desta linha
+      version: 'versão ' + VERSAO_GOOD.texto,   // 11/12: automatica (VERSAO_GOOD, acima) — a historia e do git, nao desta linha
     server_js_sha1: HASH_SERVER,
     boot_em: BOOT_EM,
     uptime_min: Math.round(process.uptime() / 60),
@@ -4165,8 +4199,11 @@ const { montarPainelUnicoGood } = require('./lib/painel-unico');   // b537: a mo
 // b538 - o server.js NAO tem `fs` no topo: o painel unico nao montava ('fs is not defined') e o /painel-novo.html
 // respondia 'indisponivel'. require('fs') aqui; e o teste agora SOBE o servidor e confere o log.
 const PAINEL_UNICO_GOOD = (() => {
-  try { return montarPainelUnicoGood(require('fs').readFileSync(path.join(__dirname, 'amb-devolucoes', 'public-AMB', 'painel-AMB.html'), 'utf8')); }
+  let montado;
+  try { montado = montarPainelUnicoGood(require('fs').readFileSync(path.join(__dirname, 'amb-devolucoes', 'public-AMB', 'painel-AMB.html'), 'utf8')); }
   catch (e) { console.warn('[PAINEL-UNICO] nao montou:', e.message); return null; }
+  // 11/12 - versao automatica: o ?v= de cada arquivo (fora do try: arquivo que falta derruba o boot, nao vira "indisponivel")
+  return carimbarPaginaGood(montado, 'painel-AMB.html (painel unico da GOOD)', '/painel-devolucoes.html');
 })();
 // o arquivo que diz qual e a empresa, preenchido com a GOOD (na AMB/Girassol quem preenche e o modulo delas)
 const BASE_AMB_JS_GOOD = (() => {
